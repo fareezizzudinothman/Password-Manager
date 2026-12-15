@@ -2,6 +2,8 @@
 
 An offline password manager for Windows. Your passwords are kept in one encrypted file on your own PC, with no account and no cloud service.
 
+![Dashboard with folders on the left and passwords on the right](docs/screenshots/dashboard.png)
+
 ## Features
 
 - **Encrypted vault:** AES-256-GCM, with the key protected by Argon2id
@@ -13,6 +15,18 @@ An offline password manager for Windows. Your passwords are kept in one encrypte
 - **CSV import and export**, including files from KeePass and KeePassXC
 - **8 themes**, light and dark
 - **Auto-lock**, and copied passwords are cleared from the clipboard
+
+## Screenshots
+
+All entries shown are made up.
+
+| Password form | Themes |
+|---|---|
+| ![Form for a password with name, folder, username, hostname, URL, expiry date and remarks](docs/screenshots/entry.png) | ![Eight themes to choose from in Settings](docs/screenshots/themes.png) |
+
+The dashboard in the Midnight theme:
+
+![Dashboard in the dark Midnight theme](docs/screenshots/dashboard-midnight.png)
 
 ## Requirements
 
