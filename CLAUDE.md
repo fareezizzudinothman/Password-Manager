@@ -108,4 +108,4 @@ A `.pmvault` file is JSON with a plain header and an encrypted payload. A random
 
 ---
 
-Originally created by FareezIO. © 2026 FareezIO. All rights reserved.
+Originally created by FareezIO. © 2026 FareezIO. Released under the MIT License.

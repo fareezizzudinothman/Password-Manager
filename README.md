@@ -53,4 +53,4 @@ dotnet publish src/PasswordManager.App -c Release -r win-x64 --self-contained fa
 
 ---
 
-Originally created by FareezIO. © 2026 FareezIO. All rights reserved.
+Originally created by FareezIO. © 2026 FareezIO. Released under the [MIT License](LICENSE).

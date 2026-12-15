@@ -11,7 +11,7 @@
 
     <!-- Shown at the bottom of every window except Settings. -->
     <Style x:Key="Footer" TargetType="TextBlock">
-      <Setter Property="Text" Value="© 2026 FareezIO. All rights reserved." />
+      <Setter Property="Text" Value="© 2026 FareezIO. Released under the MIT License." />
       <Setter Property="FontSize" Value="12" />
       <Setter Property="Foreground" Value="{DynamicResource Muted}" />
       <Setter Property="HorizontalAlignment" Value="Center" />
