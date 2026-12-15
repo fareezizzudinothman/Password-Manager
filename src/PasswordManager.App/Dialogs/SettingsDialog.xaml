@@ -1,0 +1,157 @@
+<Window x:Class="PasswordManager.App.Dialogs.SettingsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="clr-namespace:PasswordManager.App.Views"
+        Style="{StaticResource Dialog}" ContentTemplate="{StaticResource NoFooter}" Title="Settings" Width="560" SizeToContent="Height" WindowStartupLocation="CenterOwner">
+  <TabControl Margin="16" Padding="18">
+    <TabItem Header="Password rules" Padding="14,7">
+      <StackPanel>
+        <TextBlock Text="Default length" Style="{StaticResource Label}" Margin="0,0,0,4" />
+        <ComboBox x:Name="LengthBox" Width="90" HorizontalAlignment="Left" AutomationProperties.Name="Default length" />
+        <TextBlock Text="Must include" Style="{StaticResource Label}" />
+        <CheckBox x:Name="UpperCheck" Content="Capital letters (A-Z)" />
+        <CheckBox x:Name="LowerCheck" Content="Small letters (a-z)" />
+        <CheckBox x:Name="DigitsCheck" Content="Numbers (0-9)" />
+        <CheckBox x:Name="SymbolsCheck" Content="Symbols (!@#$...)" />
+        <CheckBox x:Name="EnforceCheck" Margin="0,16,0,0" Content="Also require this for passwords I type myself" />
+        <TextBlock Text="Lock automatically after" Style="{StaticResource Label}" Margin="0,20,0,4" />
+        <ComboBox x:Name="AutoLockBox" Width="160" HorizontalAlignment="Left" DisplayMemberPath="Label" AutomationProperties.Name="Auto-lock" />
+        <TextBlock Text="Clear copied passwords after" Style="{StaticResource Label}" />
+        <ComboBox x:Name="ClipboardBox" Width="160" HorizontalAlignment="Left" DisplayMemberPath="Label" AutomationProperties.Name="Clipboard clearing" />
+        <TextBlock x:Name="RulesError" Style="{StaticResource Error}" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+          <Button Content="Cancel" IsCancel="True" />
+          <Button x:Name="SaveSettings" Style="{StaticResource Primary}" Content="Save" Margin="10,0,0,0" Click="OnSave" />
+        </StackPanel>
+      </StackPanel>
+    </TabItem>
+    <TabItem x:Name="AppearanceTab" Header="Appearance" Padding="14,7">
+      <StackPanel>
+        <TextBlock Text="Theme" Style="{StaticResource H2}" />
+        <TextBlock Style="{StaticResource Hint}" Text="Click a theme to use it. It is remembered on this PC." />
+        <ListBox x:Name="ThemeList" Background="Transparent" BorderThickness="0" Padding="0" Margin="-5,10,-5,0" SelectionChanged="OnThemeChosen"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Theme">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate>
+              <UniformGrid Columns="2" />
+            </ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+          <ListBox.ItemContainerStyle>
+            <Style TargetType="ListBoxItem">
+              <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+              <Setter Property="Cursor" Value="Hand" />
+              <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+              <Setter Property="Template">
+                <Setter.Value>
+                  <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Box" CornerRadius="8" Margin="5" Padding="8" Background="Transparent" BorderThickness="2" BorderBrush="{DynamicResource Line}">
+                      <ContentPresenter />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True">
+                        <Setter TargetName="Box" Property="Background" Value="{DynamicResource SurfaceHover}" />
+                      </Trigger>
+                      <Trigger Property="IsSelected" Value="True">
+                        <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                      </Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Setter.Value>
+              </Setter>
+            </Style>
+          </ListBox.ItemContainerStyle>
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel>
+                <!-- A small picture of the dashboard in this theme's own colours. -->
+                <Border Height="58" Background="{Binding Page}" BorderBrush="{Binding Line}" BorderThickness="1">
+                  <DockPanel>
+                    <Border DockPanel.Dock="Left" Width="44" Background="{Binding Sidebar}">
+                      <StackPanel Margin="6,10">
+                        <Border Height="7" CornerRadius="2" Background="{Binding Accent}" />
+                        <Border Height="4" Margin="0,7,8,0" CornerRadius="2" Background="{Binding SidebarText}" />
+                        <Border Height="4" Margin="0,6,14,0" CornerRadius="2" Background="{Binding SidebarText}" />
+                      </StackPanel>
+                    </Border>
+                    <Border Margin="10" CornerRadius="3" Background="{Binding Surface}" BorderBrush="{Binding Line}" BorderThickness="1">
+                      <StackPanel Margin="8,7">
+                        <Border Height="5" Width="70" HorizontalAlignment="Left" CornerRadius="2" Background="{Binding Text}" />
+                        <DockPanel Margin="0,7,0,0">
+                          <Border DockPanel.Dock="Right" Height="9" Width="26" CornerRadius="3" Background="{Binding Accent}" />
+                          <Border Height="4" Width="46" HorizontalAlignment="Left" CornerRadius="2" Background="{Binding Muted}" />
+                        </DockPanel>
+                      </StackPanel>
+                    </Border>
+                  </DockPanel>
+                </Border>
+                <TextBlock Text="{Binding Name}" Foreground="{DynamicResource Text}" Margin="2,6,0,0" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </StackPanel>
+    </TabItem>
+    <TabItem x:Name="SecurityTab" Header="Security" Padding="14,7">
+      <StackPanel x:Name="SecurityPanel">
+        <TextBlock Text="Microsoft Authenticator (2FA)" Style="{StaticResource H2}" />
+        <TextBlock x:Name="TotpStatus" Style="{StaticResource Hint}" />
+        <Button x:Name="TotpButton" HorizontalAlignment="Left" Margin="0,10,0,0" Click="OnTotp" />
+
+        <TextBlock Text="Master password" Style="{StaticResource H2}" Margin="0,26,0,0" />
+        <TextBlock Text="Current password" Style="{StaticResource Label}" Margin="0,6,0,4" />
+        <v:PasswordField x:Name="CurrentPassword" />
+        <TextBlock Text="New password (at least 12 characters)" Style="{StaticResource Label}" />
+        <v:PasswordField x:Name="NewPassword" />
+        <TextBlock Text="Repeat new password" Style="{StaticResource Label}" />
+        <v:PasswordField x:Name="RepeatPassword" />
+        <Button x:Name="ChangePasswordButton" Content="Change master password" HorizontalAlignment="Left" Margin="0,12,0,0" Click="OnChangePassword" />
+
+        <TextBlock Text="Recovery key" Style="{StaticResource H2}" Margin="0,26,0,0" />
+        <TextBlock Style="{StaticResource Hint}" Text="Make a new key if the old one was lost or seen by someone. The old key stops working." />
+        <Button x:Name="NewRecoveryButton" Content="Make a new recovery key" HorizontalAlignment="Left" Margin="0,10,0,0" Click="OnNewRecoveryKey" />
+        <TextBlock x:Name="SecurityError" Style="{StaticResource Error}" />
+      </StackPanel>
+    </TabItem>
+    <TabItem x:Name="AlertsTab" Header="Alerts" Padding="14,7">
+      <StackPanel x:Name="AlertsPanel">
+        <TextBlock Text="Expiry alerts" Style="{StaticResource H2}" />
+        <TextBlock Style="{StaticResource Hint}" Text="Get a message 7 days before a password expires. You can use more than one service; each alert goes to all of them. Windows checks once a day, even while the vault is locked. Only the name and expiry date are sent, never the password." />
+        <TextBlock x:Name="AlertsStatus" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,14,0,0" />
+        <StackPanel x:Name="CheckTimePanel" Orientation="Horizontal" Margin="0,12,0,4">
+          <TextBlock Text="Check every day at" VerticalAlignment="Center" />
+          <ComboBox x:Name="HourBox" Width="90" Margin="10,0,0,0" DisplayMemberPath="Label" AutomationProperties.Name="Hour" />
+          <TextBlock Text=":" VerticalAlignment="Center" Margin="6,0" />
+          <ComboBox x:Name="MinuteBox" Width="70" DisplayMemberPath="Label" AutomationProperties.Name="Minute" />
+          <Button x:Name="CheckTimeButton" Content="Save time" Margin="10,0,0,0" Click="OnCheckTime" />
+        </StackPanel>
+        <ItemsControl x:Name="AlertsList" Focusable="False">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <DockPanel Margin="0,8,0,0">
+                <Button DockPanel.Dock="Right" Content="Turn off" Margin="8,0,0,0" VerticalAlignment="Center" Click="OnAlertsOff" AutomationProperties.Name="{Binding OffName}" />
+                <Button DockPanel.Dock="Right" Content="Send test" Margin="8,0,0,0" VerticalAlignment="Center" Click="OnAlertsTest" AutomationProperties.Name="{Binding TestName}" />
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Error}" Style="{StaticResource Error}" Margin="0,2,0,0" />
+                </StackPanel>
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel x:Name="AlertsForm">
+          <TextBlock x:Name="AddLabel" Style="{StaticResource Label}" Margin="0,20,0,4" />
+          <ComboBox x:Name="ChannelBox" Width="160" HorizontalAlignment="Left" SelectionChanged="OnChannelChanged" AutomationProperties.Name="Send by" />
+          <TextBlock x:Name="ChannelSteps" Style="{StaticResource Hint}" Margin="0,12,0,0" />
+          <StackPanel x:Name="AddressPanel">
+            <TextBlock x:Name="AddressLabel" Style="{StaticResource Label}" />
+            <TextBox x:Name="AlertAddress" />
+          </StackPanel>
+          <TextBlock x:Name="AlertSecretLabel" Style="{StaticResource Label}" />
+          <v:PasswordField x:Name="AlertSecret" />
+          <Button x:Name="AlertsOnButton" Style="{StaticResource Primary}" Content="Send a test and turn on" HorizontalAlignment="Left" Margin="0,14,0,0" Click="OnAlertsOn" />
+        </StackPanel>
+        <TextBlock x:Name="AlertsError" Style="{StaticResource Error}" />
+      </StackPanel>
+    </TabItem>
+  </TabControl>
+</Window>

@@ -1,0 +1,11 @@
+bin/
+obj/
+dist/
+*.pmvault
+*.pmvault.bak
+*.csv
+*.pmvault.*
+alerts.dat
+last-vault.json
+CLAUDE.local.md
+.claude/settings.local.json

@@ -1,0 +1,44 @@
+<Window x:Class="PasswordManager.App.Dialogs.HelpDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource Dialog}" Title="Help" Width="620" SizeToContent="Height" WindowStartupLocation="CenterOwner">
+  <Window.Resources>
+    <Style x:Key="Para" TargetType="TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+    <Style x:Key="Section" TargetType="TextBlock" BasedOn="{StaticResource H2}">
+      <Setter Property="Margin" Value="0,18,0,6" />
+    </Style>
+  </Window.Resources>
+  <StackPanel Margin="28,22,28,16">
+    <TextBlock Text="Help" Style="{StaticResource H1}" />
+
+    <TextBlock Text="What this app needs" Style="{StaticResource Section}" />
+    <TextBlock Style="{StaticResource Para}" Text="• Windows 10 or 11, 64-bit." />
+    <TextBlock Style="{StaticResource Para}" Text="• Microsoft .NET Desktop Runtime, version 6 or later, x64. It is free. Choose &quot;Desktop Runtime&quot;, not the SDK or the ASP.NET one." />
+    <TextBlock x:Name="RuntimeText" Style="{StaticResource Para}" />
+    <TextBlock Style="{StaticResource Para}" Text="• Internet is needed only for expiry alerts. Everything else works offline." />
+    <Button x:Name="DownloadButton" Content="Open the .NET download page" HorizontalAlignment="Left" Margin="0,4,0,0" Click="OnDownload" />
+
+    <TextBlock Text="Keep these safe" Style="{StaticResource Section}" />
+    <TextBlock Style="{StaticResource Para}" Text="• Master password: nobody can look it up or reset it for you." />
+    <TextBlock Style="{StaticResource Para}" Text="• Recovery key: shown only once. It is the only way in if you forget the master password or lose your phone. Keep it on paper, away from the vault file." />
+    <TextBlock Style="{StaticResource Para}" Text="• Vault file (.pmvault): holds all your passwords, encrypted. If it is deleted and you have no copy, the passwords are gone, even with the master password and recovery key." />
+
+    <TextBlock Text="Backup and moving to another PC" Style="{StaticResource Section}" />
+    <TextBlock Style="{StaticResource Para}" Text="• Copy the .pmvault file to a USB drive or another safe place regularly. The .bak file beside it is only the previous save, not a full backup." />
+    <TextBlock Style="{StaticResource Para}" Text="• On a new PC, install .NET, copy PasswordManager.exe and the vault file, then choose Open an existing vault. Set up alerts again there." />
+
+    <TextBlock Text="Expiry alerts" Style="{StaticResource Section}" />
+    <TextBlock Style="{StaticResource Para}" Text="• Set them up in Settings, Alerts. A message with the name and expiry date is sent 7 days before a password expires, never the password itself." />
+    <TextBlock Style="{StaticResource Para}" Text="• The app can be closed, but the PC must be on, online and signed in to Windows." />
+    <TextBlock Style="{StaticResource Para}" Text="• If you move PasswordManager.exe, open it and unlock the vault once so the daily check keeps working." />
+    <TextBlock Style="{StaticResource Para}" Text="• Before deleting a vault, turn off its alerts." />
+
+    <TextBlock Text="CSV files" Style="{StaticResource Section}" />
+    <TextBlock Style="{StaticResource Para}" Text="• An exported CSV file shows every password in plain text. Delete it as soon as you have used it." />
+
+    <Button x:Name="CloseHelp" Style="{StaticResource Primary}" Content="Close" HorizontalAlignment="Right" IsCancel="True" IsDefault="True" Margin="0,14,0,0" />
+  </StackPanel>
+</Window>
