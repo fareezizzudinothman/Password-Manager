@@ -98,6 +98,7 @@
         <Button x:Name="TotpButton" HorizontalAlignment="Left" Margin="0,10,0,0" Click="OnTotp" />
 
         <TextBlock Text="Master password" Style="{StaticResource H2}" Margin="0,26,0,0" />
+        <TextBlock Style="{StaticResource Hint}" Text="Changing it also gives you a new recovery key to write down. Five random words make a good master password." />
         <TextBlock Text="Current password" Style="{StaticResource Label}" Margin="0,6,0,4" />
         <v:PasswordField x:Name="CurrentPassword" />
         <TextBlock Text="New password (at least 12 characters)" Style="{StaticResource Label}" />

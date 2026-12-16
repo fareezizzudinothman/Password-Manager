@@ -22,8 +22,8 @@
     <Button x:Name="DownloadButton" Content="Open the .NET download page" HorizontalAlignment="Left" Margin="0,4,0,0" Click="OnDownload" />
 
     <TextBlock Text="Keep these safe" Style="{StaticResource Section}" />
-    <TextBlock Style="{StaticResource Para}" Text="• Master password: nobody can look it up or reset it for you." />
-    <TextBlock Style="{StaticResource Para}" Text="• Recovery key: shown only once. It is the only way in if you forget the master password or lose your phone. Keep it on paper, away from the vault file." />
+    <TextBlock Style="{StaticResource Para}" Text="• Master password: nobody can look it up or reset it for you. Five random words work well. Do not use it anywhere else." />
+    <TextBlock Style="{StaticResource Para}" Text="• Recovery key: shown only once. It is the only way in if you forget the master password or lose your phone. Keep it on paper, away from the vault file. Changing the master password gives you a new one, and the old one stops working." />
     <TextBlock Style="{StaticResource Para}" Text="• Vault file (.pmvault): holds all your passwords, encrypted. If it is deleted and you have no copy, the passwords are gone, even with the master password and recovery key." />
 
     <TextBlock Text="Backup and moving to another PC" Style="{StaticResource Section}" />

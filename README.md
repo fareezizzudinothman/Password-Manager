@@ -45,8 +45,8 @@ Windows may warn about an unknown publisher because the app is not signed.
 
 ## Keep these safe
 
-- **Master password:** nobody can reset it for you.
-- **Recovery key:** it is shown only once. Keep it on paper, away from the vault file.
+- **Master password:** nobody can reset it for you. Five random words work well. Common or simple passwords are refused.
+- **Recovery key:** it is shown only once. Keep it on paper, away from the vault file. Changing the master password gives you a new one.
 - **Vault file (`.pmvault`):** copy it somewhere safe regularly. If it is lost and you have no copy, the passwords cannot be recovered.
 - **Exported CSV files** show every password in plain text. Delete them after use.
 

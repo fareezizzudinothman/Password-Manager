@@ -74,7 +74,8 @@ A `.pmvault` file is JSON with a plain header and an encrypted payload. A random
 - The serialized header is the payload's AES-GCM associated data. Adding, renaming or reordering properties on `Header`, `KeySlot`, `KdfParams` or `SealedBox` therefore makes existing vaults unreadable; bump `Version` and handle the old layout. Properties can be added to `VaultData` safely.
 - All changes go through `VaultSession.Commit`, which edits a copy, writes a temp file, swaps it in (keeping `.bak`), and only then updates `Data`. Never mutate `Data` directly.
 - `Commit` throws `VaultConflictException` if the file changed on disk since it was read (for example through OneDrive). In the UI, use `Ui.Commit`, which handles this and other save errors.
-- Changing the master password or recovery key deletes `.bak`, because it still opens with the old secret. Recovery also replaces the vault key and recovery key and turns 2FA off.
+- Changing the master password, making a new recovery key and recovering all go through `Rekey`: new vault key, new recovery key, and `.bak` deleted (`LeftoverBackup` is set if that fails, and the UI warns). Never re-wrap the old vault key, as versions before 1.0.2 did: an old copy plus the old password would then open every later version. Recovery also turns 2FA off.
+- `MasterPasswordRules` refuses weak new master passwords. Never apply it when opening a vault.
 - 2FA is a check made by the app after decryption. It adds no cryptographic strength against someone who has the file and the master password.
 
 ### Expiry alerts (`ExpiryAlerts`, `AlertSender` in Core; `Alerts`, `DailyTask` in App)
@@ -93,7 +94,7 @@ A `.pmvault` file is JSON with a plain header and an encrypted payload. A random
 ### UI rules
 
 - Argon2 operations go through `Ui.Guard` with `Task.Run`. `Guard` raises `Ui.Busy`, which holds off auto-lock.
-- Auto-lock closes every open dialog and disposes the session. `RecoveryKeyDialog` blocks locking, because its key cannot be shown again.
+- Auto-lock closes every open dialog and disposes the session. It also covers the 2FA code page, where the vault is already decrypted. `RecoveryKeyDialog` blocks locking, because its key cannot be shown again.
 - Expected failures are `VaultException`s, whose messages are written for the user.
 - Copy secrets only through `SecretClipboard`; it keeps them out of clipboard history and clears them later.
 - Colours come from the chosen `Theme` (Core); `Themes` (App) turns each into a brush of the same name. Use them only through `DynamicResource`. `Controls.xaml` redraws the standard controls, whose Windows versions do not suit dark themes. The theme is per PC, not in the vault, because the login page needs it.

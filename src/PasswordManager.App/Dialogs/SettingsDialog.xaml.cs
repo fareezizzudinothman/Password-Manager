@@ -91,11 +91,14 @@ public partial class SettingsDialog : Window
         TotpButton.Content = on ? "Turn off 2FA" : "Set up 2FA";
     }
 
-    bool AskMasterPassword(string title, string message)
+    bool AskMasterPassword(string title, string message) => AskForMasterPassword(title, message) != null;
+
+    /// <summary>Returns the correct master password, or null if the user cancelled.</summary>
+    string? AskForMasterPassword(string title, string message)
     {
         var dialog = PromptDialog.ForMasterPassword(_session, title, message);
         dialog.Owner = this;
-        return dialog.ShowDialog() == true;
+        return dialog.ShowDialog() == true ? dialog.Value : null;
     }
 
     void OnTotp(object sender, RoutedEventArgs e)
@@ -111,27 +114,29 @@ public partial class SettingsDialog : Window
     async void OnChangePassword(object sender, RoutedEventArgs e)
     {
         var (current, next) = (CurrentPassword.Text, NewPassword.Text);
+        var key = "";
         var ok = await Ui.Guard(SecurityPanel, SecurityError, async () =>
         {
-            VaultSession.CheckMasterPassword(next);
+            MasterPasswordRules.Check(next);
             if (next != RepeatPassword.Text) throw new VaultException("The two new passwords are not the same.");
             await Task.Run(() =>
             {
                 if (!_session.VerifyPassword(current)) throw new WrongKeyException("The current master password is not correct.");
-                _session.ChangePassword(next);
+                key = _session.ChangePassword(next);
             });
         });
         if (!ok) return;
         CurrentPassword.Text = NewPassword.Text = RepeatPassword.Text = "";
-        Ui.Info("The master password was changed. Copies of the vault made earlier still open with the old one.");
+        RecoveryKeyDialog.ShowFor(_session, key, this);
+        Ui.Info("The master password was changed and the old recovery key no longer works. Copies of the vault made earlier still open with the old ones, so replace those copies.");
     }
 
     async void OnNewRecoveryKey(object sender, RoutedEventArgs e)
     {
-        if (!AskMasterPassword("New recovery key", "Enter your master password to replace the recovery key.")) return;
+        if (AskForMasterPassword("New recovery key", "Enter your master password to replace the recovery key.") is not { } password) return;
         string key = "";
-        if (await Ui.Guard(SecurityPanel, SecurityError, async () => key = await Task.Run(_session.ReplaceRecoveryKey)))
-            new RecoveryKeyDialog(key) { Owner = this }.ShowDialog();
+        if (await Ui.Guard(SecurityPanel, SecurityError, async () => key = await Task.Run(() => _session.ReplaceRecoveryKey(password))))
+            RecoveryKeyDialog.ShowFor(_session, key, this);
     }
 
     // ---- Alerts ----

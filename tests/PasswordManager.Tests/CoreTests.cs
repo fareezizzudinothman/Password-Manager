@@ -95,13 +95,60 @@ public sealed class VaultTests : IDisposable
         using var s = VaultSession.Create(VaultPath, Master).Session;
         AddEntry(s);
         Assert.True(File.Exists(VaultPath + ".bak"));
-        s.ChangePassword("another long password");
+        var recovery = s.ChangePassword("another long password");
         Assert.False(File.Exists(VaultPath + ".bak"));
         Assert.False(s.VerifyPassword(Master));
         Assert.Throws<WrongKeyException>(() => VaultSession.Open(VaultPath, Master));
         using var opened = VaultSession.Open(VaultPath, "another long password");
         Assert.Single(opened.Data.Entries);
+        VaultSession.OpenWithRecoveryKey(VaultPath, recovery).Dispose();
     }
+
+    [Fact]
+    public void Every_credential_change_replaces_the_vault_key()
+    {
+        var field = typeof(VaultSession).GetField("_key", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        using var s = VaultSession.Create(VaultPath, Master).Session;
+        var keys = new List<string>();
+        void Remember() => keys.Add(Convert.ToHexString((byte[])field.GetValue(s)!));
+        Remember();
+        s.ChangePassword("another long password");
+        Remember();
+        s.ReplaceRecoveryKey("another long password");
+        Remember();
+        Assert.Equal(3, keys.Distinct().Count());
+        // The session must keep saving with the new key.
+        AddEntry(s);
+        using var opened = VaultSession.Open(VaultPath, "another long password");
+        Assert.Single(opened.Data.Entries);
+    }
+
+    [Fact]
+    public void New_recovery_key_needs_the_password_and_ends_the_old_key()
+    {
+        var (s, old) = VaultSession.Create(VaultPath, Master);
+        using var _ = s;
+        Assert.Throws<WrongKeyException>(() => s.ReplaceRecoveryKey("not the password"));
+        var next = s.ReplaceRecoveryKey(Master);
+        Assert.Throws<WrongKeyException>(() => VaultSession.OpenWithRecoveryKey(VaultPath, old));
+        VaultSession.OpenWithRecoveryKey(VaultPath, next).Dispose();
+        VaultSession.Open(VaultPath, Master).Dispose();
+    }
+
+    [Theory]
+    [InlineData("aaaaaaaaaaaa")]
+    [InlineData("123456789012")]
+    [InlineData("abcabcabcabc")]
+    [InlineData("P@ssw0rd1234!")]
+    [InlineData("MyPasswords2026!")]
+    [InlineData("qwertyuiop12")]
+    public void Weak_master_passwords_are_refused(string password) =>
+        Assert.Throws<VaultException>(() => MasterPasswordRules.Check(password));
+
+    [Theory]
+    [InlineData(Master)]
+    [InlineData("k7#Vq2!mZx9Lp")]
+    public void Good_master_passwords_are_accepted(string password) => MasterPasswordRules.Check(password);
 
     [Fact]
     public void Recovery_key_opens_resets_and_works_only_once()

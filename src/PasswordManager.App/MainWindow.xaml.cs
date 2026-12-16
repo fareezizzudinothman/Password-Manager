@@ -29,7 +29,7 @@ public partial class MainWindow : Window
         };
         _idleTimer.Tick += (_, _) =>
         {
-            if (_session is { } s && s.Data.Settings.AutoLockMinutes is > 0 and var minutes
+            if ((_session ?? (Host.Content as LoginView)?.AwaitingCode) is { } s && s.Data.Settings.AutoLockMinutes is > 0 and var minutes
                 && DateTime.UtcNow - _lastInput > TimeSpan.FromMinutes(minutes)) Lock();
         };
         _idleTimer.Start();
@@ -59,6 +59,7 @@ public partial class MainWindow : Window
 
     public void Lock()
     {
+        (Host.Content as LoginView)?.CancelCode();
         // Locking mid-operation, or while a new recovery key is on screen, could lose that key for good.
         if (_session == null || Ui.Busy > 0 || Application.Current.Windows.OfType<RecoveryKeyDialog>().Any()) return;
         var path = _session.FilePath;

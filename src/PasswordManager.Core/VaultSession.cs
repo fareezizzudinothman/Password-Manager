@@ -14,7 +14,7 @@ public sealed class VaultSession : IDisposable
     const string PasswordSlot = "pmvault-1-password";
     const string RecoverySlot = "pmvault-1-recovery";
     const string NotAVault = "This is not a Password Manager vault, or it is damaged.";
-    public const int MinMasterPasswordLength = 12;
+    const string WrongPassword = "The master password is not correct.";
     public const string Extension = ".pmvault";
 
     sealed class Header
@@ -40,6 +40,9 @@ public sealed class VaultSession : IDisposable
 
     public string FilePath { get; }
 
+    /// <summary>Set when a credential change could not delete the .bak file, which still opens with the old credentials.</summary>
+    public string? LeftoverBackup { get; private set; }
+
     /// <summary>Treat as read-only; change it through <see cref="Commit"/>.</summary>
     public VaultData Data => _disposed ? throw Locked() : _data;
 
@@ -54,7 +57,7 @@ public sealed class VaultSession : IDisposable
 
     public static (VaultSession Session, string RecoveryKey) Create(string path, string password)
     {
-        CheckMasterPassword(password);
+        MasterPasswordRules.Check(password);
         if (File.Exists(path)) throw new VaultException("A file with that name already exists. Choose another name, or open it instead.");
         var key = RandomNumberGenerator.GetBytes(VaultCrypto.KeySize);
         var (header, recovery) = NewHeader(password, key);
@@ -64,7 +67,7 @@ public sealed class VaultSession : IDisposable
     }
 
     public static VaultSession Open(string path, string password) =>
-        Open(path, PasswordSlot, password, h => h.Password, "The master password is not correct.");
+        Open(path, PasswordSlot, password, h => h.Password, WrongPassword);
 
     public static VaultSession OpenWithRecoveryKey(string path, string recoveryKey) =>
         Open(path, RecoverySlot, NormalizeRecoveryKey(recoveryKey), h => h.Recovery, "The recovery key is not correct.");
@@ -126,50 +129,45 @@ public sealed class VaultSession : IDisposable
         }
     }
 
-    public void ChangePassword(string newPassword)
+    /// <summary>
+    /// Changes the master password. The vault key and recovery key are replaced too: otherwise an old copy of
+    /// the file, opened with the old password, would give the key to every later version. Returns the new recovery key.
+    /// </summary>
+    public string ChangePassword(string newPassword)
     {
-        CheckMasterPassword(newPassword);
-        lock (_gate)
-        {
-            ThrowIfLocked();
-            var header = new Header { Password = VaultCrypto.Wrap(PasswordSlot, newPassword, _key), Recovery = _header.Recovery };
-            Save(_data, header, _key, false);
-            _header = header;
-            DeleteBackup();
-        }
+        MasterPasswordRules.Check(newPassword);
+        lock (_gate) return Rekey(newPassword, _ => { });
     }
 
-    public string ReplaceRecoveryKey()
+    /// <summary>Replaces the recovery key and the vault key. Needs the master password, to wrap the new vault key with it.</summary>
+    public string ReplaceRecoveryKey(string password)
     {
         lock (_gate)
         {
-            ThrowIfLocked();
-            var recovery = NewRecoverySecret();
-            var header = new Header { Password = _header.Password, Recovery = VaultCrypto.Wrap(RecoverySlot, recovery, _key) };
-            Save(_data, header, _key, false);
-            _header = header;
-            DeleteBackup();
-            return FormatRecoveryKey(recovery);
+            if (!VerifyPassword(password)) throw new WrongKeyException(WrongPassword);
+            return Rekey(password, _ => { });
         }
     }
 
     /// <summary>After recovery: new vault key, password and recovery key, and 2FA off. Returns the new recovery key.</summary>
     public string ResetAfterRecovery(string newPassword)
     {
-        CheckMasterPassword(newPassword);
-        lock (_gate)
-        {
-            ThrowIfLocked();
-            var key = RandomNumberGenerator.GetBytes(VaultCrypto.KeySize);
-            var (header, recovery) = NewHeader(newPassword, key);
-            var copy = Clone(_data);
-            copy.TotpSecret = null;
-            Save(copy, header, key, false);
-            CryptographicOperations.ZeroMemory(_key);
-            (_key, _header, _data) = (key, header, copy);
-            DeleteBackup();
-            return FormatRecoveryKey(recovery);
-        }
+        MasterPasswordRules.Check(newPassword);
+        lock (_gate) return Rekey(newPassword, d => d.TotpSecret = null);
+    }
+
+    string Rekey(string password, Action<VaultData> change)
+    {
+        ThrowIfLocked();
+        var key = RandomNumberGenerator.GetBytes(VaultCrypto.KeySize);
+        var (header, recovery) = NewHeader(password, key);
+        var copy = Clone(_data);
+        change(copy);
+        Save(copy, header, key, false);
+        CryptographicOperations.ZeroMemory(_key);
+        (_key, _header, _data) = (key, header, copy);
+        DeleteBackup();
+        return FormatRecoveryKey(recovery);
     }
 
     public void Dispose()
@@ -181,12 +179,6 @@ public sealed class VaultSession : IDisposable
             CryptographicOperations.ZeroMemory(_key);
             _data = new VaultData();
         }
-    }
-
-    public static void CheckMasterPassword(string password)
-    {
-        if (password.Length < MinMasterPasswordLength)
-            throw new VaultException($"The master password must have at least {MinMasterPasswordLength} characters.");
     }
 
     static (Header Header, string Recovery) NewHeader(string password, byte[] key)
@@ -238,11 +230,12 @@ public sealed class VaultSession : IDisposable
     string BackupPath => FilePath + ".bak";
 
     // The backup still opens with the old credentials, so it must not outlive a credential change.
-    // Best effort: failing here would hide a newly made recovery key from the user.
+    // Never throws, because that would hide a newly made recovery key; the app reports LeftoverBackup instead.
     void DeleteBackup()
     {
+        LeftoverBackup = null;
         try { File.Delete(BackupPath); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { LeftoverBackup = BackupPath; }
     }
 
     void ThrowIfLocked()

@@ -66,7 +66,7 @@ public partial class LoginView : UserControl
     void OnShowCreate(object sender, RoutedEventArgs e)
     {
         CreatePath.Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "MyPasswords" + VaultSession.Extension);
-        Show(CreatePanel, "Create a vault", "Choose where to save it and set the one password you must remember.", CreatePassword.FocusInput);
+        Show(CreatePanel, "Create a vault", "Choose where to save it and set the one password you must remember. Five random words work well.", CreatePassword.FocusInput);
     }
 
     void OnShowRecovery(object sender, RoutedEventArgs e) =>
@@ -145,13 +145,19 @@ public partial class LoginView : UserControl
             ErrorText.Text = "That code is not correct. Check that the clock on this PC and your phone are right.";
             return;
         }
-        OnCancelCode(sender, e);
+        CancelCode();
         ErrorText.Text = "Too many wrong codes. Enter the master password again.";
     }
 
-    void OnCancelCode(object sender, RoutedEventArgs e)
+    /// <summary>The decrypted vault while the app waits for the 2FA code; auto-lock covers it too.</summary>
+    public VaultSession? AwaitingCode => _awaitingCode;
+
+    void OnCancelCode(object sender, RoutedEventArgs e) => CancelCode();
+
+    public void CancelCode()
     {
-        _awaitingCode?.Dispose();
+        if (_awaitingCode == null) return;
+        _awaitingCode.Dispose();
         _awaitingCode = null;
         ShowUnlock();
     }
@@ -164,7 +170,7 @@ public partial class LoginView : UserControl
         VaultSession? session = null;
         var ok = await Ui.Guard(RecoveryPanel, ErrorText, async () =>
         {
-            VaultSession.CheckMasterPassword(password);
+            MasterPasswordRules.Check(password);
             if (password != RecoveryRepeat.Text) throw new VaultException("The two passwords are not the same.");
             await Task.Run(() =>
             {
@@ -182,7 +188,7 @@ public partial class LoginView : UserControl
 
     void Finish(VaultSession session, string recoveryKey)
     {
-        new RecoveryKeyDialog(recoveryKey) { Owner = _main }.ShowDialog();
+        RecoveryKeyDialog.ShowFor(session, recoveryKey, _main);
         _main.ShowDashboard(session);
     }
 }
