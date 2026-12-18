@@ -15,7 +15,7 @@ A KeePass-style offline password manager for Windows, delivered as a single `Pas
 7. Strong encryption at rest.
 8. A message 7 days before a password expires, with the entry's name and expiry date, checked daily.
 
-Added later at the owner's request: tags with a dashboard filter, clickable expiry counts, and a drop-down that sets the expiry date 1, 2, 3 or 6 months or 1 year from today.
+Added later at the owner's request: tags with a dashboard filter, clickable expiry counts, and a drop-down that sets the expiry date 1, 2, 3 or 6 months or 1 year from today. Since 1.0.4 the alert (requirement 8) is a daily table, chosen by the owner by poll: sections Expired, Within 1 week and Within 1 month; name, expiry date, days and tags; subject "SERVER PASSWORD CHANGE: " plus counts, in capitals; emoji section icons; a closing reminder line. It repeats daily while anything is expired or due within 7 days, until the expiry date moves.
 
 Decisions the owner made:
 
@@ -33,7 +33,7 @@ Decisions the owner made:
 | Vault backup | `*.pmvault.bak` beside the vault | Only the previous save, so not a substitute for a separate copy |
 | Last vault used | `%APPDATA%\PasswordManager\last-vault.json` | The vault's path only, not encrypted. Cleared when the file is missing |
 | Chosen theme | `%APPDATA%\PasswordManager\theme.json` | The theme's name only, not encrypted |
-| Alert reminders | `%APPDATA%\PasswordManager\alerts.dat`, only while alerts are on | Entry names, expiry dates, check time, sent status, last result, recipient and sending key (bot token, app password or CallMeBot key). DPAPI: readable only by this Windows account on this PC |
+| Alert reminders | `%APPDATA%\PasswordManager\alerts.dat`, only while alerts are on | Entry names, expiry dates, tags, check time, day last sent, last result, recipient and sending key (bot token, app password or CallMeBot key). DPAPI: readable only by this Windows account on this PC |
 | Daily check | Task Scheduler Library, "Password Manager expiry alerts", only while alerts are on | Full path of the exe, the config folder and the time |
 | CSV export | Chosen by the user | Every password in plain text; delete after use |
 
@@ -58,7 +58,7 @@ dotnet test tests/PasswordManager.Tests --filter "FullyQualifiedName~Recovery_ke
 
 The projects target `net6.0` so that they build with the .NET 6 SDK or later. `RollForward=LatestMajor` makes the app run on the newest installed runtime. The exe is framework-dependent, so another PC needs a .NET Desktop Runtime (6 or later).
 
-Not tested as of December 2026: scanning the 2FA code with a real phone, and alert delivery through the real Telegram, Gmail and CallMeBot services (tests use local stand-ins; only their refusal of made-up logins was checked). The screens added in 1.0.2 and 1.0.3 (new recovery key after a password change, tag box and filter, clickable counts, expiry drop-down) were built and covered by core tests, but not viewed or clicked in the running app.
+Not tested as of December 2026: scanning the 2FA code with a real phone, and alert delivery through the real Telegram, Gmail and CallMeBot services (tests use local stand-ins; only their refusal of made-up logins was checked). The screens added in 1.0.2 and 1.0.3 (new recovery key after a password change, tag box and filter, clickable counts, expiry drop-down) were built and covered by core tests, but not viewed or clicked in the running app. The 1.0.4 alert table was checked only in tests, not as it looks in real Telegram, Gmail or WhatsApp. Its new icon was checked in the window title and File Explorer.
 
 ## Releases
 
@@ -91,14 +91,15 @@ A `.pmvault` file is JSON with a plain header and an encrypted payload. A random
 
 ### Expiry alerts (`ExpiryAlerts`, `AlertSender` in Core; `Alerts`, `DailyTask` in App)
 
-- Flow: Windows starts the exe at the set time; it reads `alerts.dat`, sends what is due within 7 days and not yet sent, records the result and exits. Windows itself knows only the time, not the expiry dates.
+- Flow: Windows starts the exe at the set time; it reads `alerts.dat`, sends each service one message if anything is expired or due within 7 days and that service has not had one today, records the result and exits. Windows itself knows only the time, not the expiry dates.
 - The app does not need to be open, but the user must be signed in to Windows (a locked screen is fine) and online. A missed run starts when the PC is next available (`StartWhenAvailable`; this catch-up has not been tested).
 - A Windows scheduled task runs `PasswordManager.exe --check-expiry "<config folder>"` daily at a time chosen in Settings (default 09:00), or later if the PC was off. One task serves all vaults on the PC, so `Alerts.SetCheckTime` writes the time to every feed; `EnsureTask` restores it if the task was edited. It runs without a window and while the vault is locked.
-- It therefore reads `alerts.dat` in the config folder, encrypted with DPAPI for the Windows account: entry names, expiry dates, what was already sent, and the sending key. Never put passwords or other entry fields in it.
+- It therefore reads `alerts.dat` in the config folder, encrypted with DPAPI for the Windows account: entry names, expiry dates, tags, the day each service was last sent the message, and the sending key. Never put passwords or any other entry field in it; the owner chose to add tags and nothing else.
 - `VaultData.AlertId` links a vault to its feed in that file. Alerts are per PC; the sending details are not in the vault.
 - `Ui.Commit` and unlocking both refresh the feed. Unlocking also repairs the task if the exe moved. A failed send stays due and is retried the next day; the dashboard shows the error.
-- A feed can have one target per channel. `AlertItem.SentBy` and `AlertFeed.Errors` are kept per channel, so a failing service does not repeat or block the others. `AlertFeed.Target` only reads files from the first version.
-- Each entry is sent once per expiry date and channel. Entries already expired when alerts are turned on are never sent.
+- A feed can have one target per channel. `AlertFeed.SentOn` and `AlertFeed.Errors` are kept per channel, so a failing service does not repeat or block the others. `AlertFeed.Target` only reads files from the first version; `SentBy` in files before 1.0.4 is ignored.
+- The daily check cannot see passwords, so it learns that one was changed only when its expiry date moves. Expired entries are always included.
+- `AlertMessage` writes one alert per service: an HTML table plus plain text for Gmail, `<pre>` columns for Telegram (parse_mode HTML), and ``` columns for WhatsApp. Each section shows at most 20 rows, which keeps Telegram under its 4096-character limit.
 - `PASSWORDMANAGER_ALERT_TEST_SERVER` redirects every channel to a loopback address for tests. With `PASSWORDMANAGER_CONFIG_DIR` set, the task gets a separate "(test)" name.
 - CallMeBot answers HTTP 203 for a wrong key. Gmail often hangs up after a refused sign-in instead of returning an error. Gmail needs an app password, which Google hides when 2-Step Verification is off and may block on work or school accounts.
 

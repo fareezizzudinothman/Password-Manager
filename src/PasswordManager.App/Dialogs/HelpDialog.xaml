@@ -38,7 +38,8 @@
     <TextBlock Style="{StaticResource Para}" Text="• On a new PC, install .NET, copy PasswordManager.exe and the vault file, then choose Open an existing vault. Set up alerts again there." />
 
     <TextBlock Text="Expiry alerts" Style="{StaticResource Section}" />
-    <TextBlock Style="{StaticResource Para}" Text="• Set them up in Settings, Alerts. A message with the name and expiry date is sent 7 days before a password expires, never the password itself." />
+    <TextBlock Style="{StaticResource Para}" Text="• Set them up in Settings, Alerts. A message is sent every day while a password is expired or expires within a week, and lists what expires within a month. It shows the name, expiry date and tags, never the password itself." />
+    <TextBlock Style="{StaticResource Para}" Text="• The reminders stop when you set a new expiry date, so set one each time you change a password." />
     <TextBlock Style="{StaticResource Para}" Text="• The app can be closed, but the PC must be on, online and signed in to Windows." />
     <TextBlock Style="{StaticResource Para}" Text="• If you move PasswordManager.exe, open it and unlock the vault once so the daily check keeps working." />
     <TextBlock Style="{StaticResource Para}" Text="• Before deleting a vault, turn off its alerts." />

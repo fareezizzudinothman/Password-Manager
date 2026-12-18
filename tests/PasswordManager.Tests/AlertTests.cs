@@ -14,35 +14,41 @@ public sealed class AlertTests
 
     static Entry Expiring(string name, int days) => new() { Name = name, Password = "never-in-alerts", Expires = Today.AddDays(days) };
 
-    static string[] Due(AlertFeed feed, DateTime day, AlertChannel channel = AlertChannel.Telegram) => feed.DueBatches(channel, day).SelectMany(b => b).Select(i => i.Name).ToArray();
+    static Entry Tagged(string name, int days, params string[] tags) => new() { Name = name, Password = "never-in-alerts", Expires = Today.AddDays(days), Tags = tags.ToList() };
 
-    [Fact]
-    public void Alerts_start_exactly_seven_days_before()
+    static AlertFeed Feed(params Entry[] entries)
     {
         var feed = new AlertFeed();
-        feed.Update(new[] { Expiring("eight", 8), Expiring("seven", 7), Expiring("today", 0), Expiring("old", -1), new Entry { Name = "none" } }, Today);
-        Assert.Equal(new[] { "today", "seven" }, Due(feed, Today));
-        Assert.Equal(new[] { "today", "seven", "eight" }, Due(feed, Today.AddDays(1)));
+        feed.Update(entries);
+        return feed;
+    }
+
+    static string[] Names(AlertSection section) => section.Items.Select(i => i.Name).ToArray();
+
+    [Fact]
+    public void Daily_message_starts_seven_days_before_and_lists_the_month_ahead()
+    {
+        Assert.False(Feed(Expiring("eight", 8), Expiring("month", 30), new Entry { Name = "none" }).IsDue(AlertChannel.Telegram, Today));
+        var feed = Feed(Expiring("eight", 8), Expiring("seven", 7), Expiring("today", 0), Expiring("old", -400), Expiring("far", 31));
+        Assert.True(feed.IsDue(AlertChannel.Telegram, Today));
+        var sections = feed.Compose(Today).Sections;
+        Assert.Equal(new[] { "🔴 EXPIRED (1)", "🟠 EXPIRES WITHIN 1 WEEK (2)", "🟡 EXPIRES WITHIN 1 MONTH (1)" }, sections.Select(s => s.Icon + " " + s.Title));
+        Assert.Equal(new[] { "today", "seven" }, Names(sections[1]));
+        Assert.Equal(new[] { "eight" }, Names(sections[2]));
     }
 
     [Fact]
-    public void Each_date_is_sent_once_and_a_new_date_again()
+    public void Repeats_daily_until_a_new_expiry_date_is_set()
     {
-        var entry = Expiring("web01", 3);
-        var feed = new AlertFeed();
-        feed.Update(new[] { entry }, Today);
-        feed.Items[0].SentBy.Add(AlertChannel.Telegram);
-        entry.Name = "renamed";
-        feed.Update(new[] { entry }, Today);
-        Assert.Empty(Due(feed, Today));
-        Assert.Equal("renamed", feed.Items[0].Name);
-
+        var entry = Expiring("web01", -2);
+        var feed = Feed(entry);
+        feed.SentOn[AlertChannel.Telegram] = Today;
+        Assert.False(feed.IsDue(AlertChannel.Telegram, Today));
+        Assert.True(feed.IsDue(AlertChannel.Telegram, Today.AddDays(1)));
         entry.Expires = Today.AddDays(90);
-        feed.Update(new[] { entry }, Today);
-        Assert.Empty(Due(feed, Today));
-        Assert.Equal(new[] { "renamed" }, Due(feed, Today.AddDays(83)));
-
-        feed.Update(Array.Empty<Entry>(), Today);
+        feed.Update(new[] { entry });
+        Assert.False(feed.IsDue(AlertChannel.Telegram, Today.AddDays(1)));
+        feed.Update(Array.Empty<Entry>());
         Assert.Empty(feed.Items);
     }
 
@@ -50,30 +56,25 @@ public sealed class AlertTests
     public void Services_are_tracked_separately()
     {
         static AlertTarget To(AlertChannel c) => new(c, "a", "s", "l");
-        var entries = new[] { Expiring("soon", 3), Expiring("past", 1) };
-        var feed = new AlertFeed();
-        feed.Update(entries, Today);
-        feed.SetTarget(To(AlertChannel.Telegram), Today);
-        feed.Items.ForEach(i => i.SentBy.Add(AlertChannel.Telegram));
-
-        // Two days later Gmail is added: it gets what is still ahead, and Telegram repeats nothing.
-        var later = Today.AddDays(2);
-        feed.SetTarget(To(AlertChannel.Gmail), later);
-        feed.Update(entries, later);
-        Assert.Equal(new[] { "soon" }, Due(feed, later, AlertChannel.Gmail));
-        Assert.Empty(Due(feed, later));
-
+        var feed = Feed(Expiring("soon", 3));
+        feed.SetTarget(To(AlertChannel.Telegram));
+        feed.SetTarget(To(AlertChannel.Gmail));
+        feed.SentOn[AlertChannel.Telegram] = Today;
+        Assert.True(feed.IsDue(AlertChannel.Gmail, Today));
+        Assert.False(feed.IsDue(AlertChannel.Telegram, Today));
         feed.RemoveTarget(AlertChannel.Telegram);
         Assert.Equal(AlertChannel.Gmail, Assert.Single(feed.Targets).Channel);
+        Assert.False(feed.SentOn.ContainsKey(AlertChannel.Telegram));
     }
 
     [Fact]
-    public void Files_from_the_first_version_still_load()
+    public void Files_from_earlier_versions_still_load()
     {
-        var feed = JsonSerializer.Deserialize<AlertFeed>(@"{""Target"":{""Channel"":0,""Address"":""42"",""Secret"":""s"",""Label"":""Sam""},""Items"":[],""LastError"":null}")!;
+        var feed = JsonSerializer.Deserialize<AlertFeed>(@"{""Target"":{""Channel"":0,""Address"":""42"",""Secret"":""s"",""Label"":""Sam""},""Items"":[{""Name"":""x"",""Expires"":""2026-12-20T00:00:00"",""SentBy"":[0]}],""LastError"":null}")!;
         feed = JsonSerializer.Deserialize<AlertFeed>(JsonSerializer.Serialize(feed))!;
         Assert.Equal("Sam", Assert.Single(feed.Targets).Label);
         Assert.Equal(TimeSpan.FromHours(9), feed.CheckTime);
+        Assert.Empty(Assert.Single(feed.Items).Tags);
     }
 
     [Fact]
@@ -85,23 +86,34 @@ public sealed class AlertTests
     }
 
     [Fact]
-    public void Missed_alerts_are_still_sent_after_the_date()
+    public void Message_is_a_table_with_name_date_and_tags_only()
     {
-        var entry = Expiring("web01", 3);
-        var feed = new AlertFeed();
-        feed.Update(new[] { entry }, Today);
-        feed.Update(new[] { entry }, Today.AddDays(20));
-        Assert.Equal(new[] { "web01" }, Due(feed, Today.AddDays(20)));
+        var feed = Feed(Tagged("Mail\nserver `x`", 7, "work", "mail"), Tagged("Router <b>", -1, "net"), Expiring("Backup", 20));
+        var message = feed.Compose(Today);
+        Assert.Equal("SERVER PASSWORD CHANGE: 1 expired, 1 expire within 1 week, 1 expire within 1 month", message.Subject);
+        var text = message.Text();
+        Assert.StartsWith("🔑 SERVER PASSWORD CHANGE\n1 expired, 1 expire within 1 week, 1 expire within 1 month.", text);
+        Assert.Contains("Name            Expires    When      Tags", text);
+        Assert.Contains("Router <b>      14 Dec 26  1d ago    net", text);
+        Assert.Contains("Mail server '…  22 Dec 26  in 7d     work, mail", text);
+        Assert.Contains("set a new expiry date", text);
+        Assert.DoesNotContain("never-in-alerts", text + message.Html() + message.WhatsApp() + message.TelegramHtml());
+
+        Assert.Contains("<pre>", message.TelegramHtml());
+        Assert.Contains("Router &lt;b&gt;", message.TelegramHtml());
+        Assert.Contains("*🔴 EXPIRED (1)*\n```\n", message.WhatsApp());
+        Assert.Contains("font-weight:600\">Router &lt;b&gt;</td>", message.Html());
+        Assert.Contains(">yesterday</td>", message.Html());
     }
 
     [Fact]
-    public void Message_has_name_and_date_only_and_long_lists_are_split()
+    public void Long_sections_are_cut_short()
     {
-        var feed = new AlertFeed();
-        feed.Update(new[] { Expiring("Mail\nserver", 7) }, Today);
-        Assert.Equal("Password Manager: time to change these passwords\n- Mail server: 22 Dec 2026 (in 7 days)", AlertFeed.Message(feed.Items, Today));
-        feed.Update(Enumerable.Range(0, 40).Select(n => Expiring("e" + n, 1)), Today);
-        Assert.Equal(new[] { 15, 15, 10 }, feed.DueBatches(AlertChannel.Telegram, Today).Select(b => b.Length));
+        var message = Feed(Enumerable.Range(0, 45).Select(n => Expiring("e" + n, 1)).ToArray()).Compose(Today);
+        var section = Assert.Single(message.Sections);
+        Assert.Equal((20, 25), (section.Items.Count, section.Hidden));
+        Assert.Contains("...and 25 more", message.TelegramHtml());
+        Assert.True(message.TelegramHtml().Length < 4096);
     }
 
     [Fact]
@@ -113,9 +125,10 @@ public sealed class AlertTests
         var target = await AlertSender.Prepare(AlertChannel.Telegram, "", $" {Token} ", server.Url);
         Assert.Equal(("42", "Sam"), (target.Address, target.Label));
         Assert.DoesNotContain(Token, target.ToString());
-        await AlertSender.Send(target, "hello é");
+        await AlertSender.Send(target, AlertMessage.Plain("s", "hello é"));
         Assert.Contains($"POST /bot{Token}/sendMessage", server.Requests[^1]);
         Assert.Contains(@"""chat_id"":""42""", server.Requests[^1]);
+        Assert.Contains(@"""parse_mode"":""HTML""", server.Requests[^1]);
     }
 
     [Theory]
@@ -136,11 +149,11 @@ public sealed class AlertTests
         var status = 200;
         using var server = new FakeServer(_ => (status, status == 200 ? "Message queued." : "<b>APIKey is invalid.</b>"));
         var target = await AlertSender.Prepare(AlertChannel.WhatsApp, "+44 7700-900123", "123123", server.Url);
-        await AlertSender.Send(target, "a&b c\nd");
+        await AlertSender.Send(target, AlertMessage.Plain("s", "a&b c\nd"));
         Assert.Contains("GET /whatsapp.php?phone=%2B447700900123&text=a%26b%20c%0Ad&apikey=123123 ", server.Requests[0]);
         // CallMeBot really answers 203 here.
         status = 203;
-        Assert.Contains("not valid", (await Assert.ThrowsAsync<VaultException>(() => AlertSender.Send(target, "x"))).Message);
+        Assert.Contains("not valid", (await Assert.ThrowsAsync<VaultException>(() => AlertSender.Send(target, AlertMessage.Plain("s", "x")))).Message);
     }
 
     [Theory]
@@ -153,11 +166,13 @@ public sealed class AlertTests
         var target = await AlertSender.Prepare(AlertChannel.Gmail, "me@example.com", "abcd efgh ijkl mnop", server.Url);
         if (accept)
         {
-            await AlertSender.Send(target, "hello there");
+            await AlertSender.Send(target, AlertMessage.Plain("SERVER PASSWORD CHANGE: test", "hello there"));
             Assert.Contains("RCPT TO:<me@example.com>", server.Log);
             Assert.Contains("hello there", server.Log);
+            Assert.Contains("Subject: SERVER PASSWORD CHANGE: test", server.Log);
+            Assert.Contains("text/html", server.Log);
         }
-        else Assert.Contains("refused the sign-in", (await Assert.ThrowsAsync<VaultException>(() => AlertSender.Send(target, "x"))).Message);
+        else Assert.Contains("refused the sign-in", (await Assert.ThrowsAsync<VaultException>(() => AlertSender.Send(target, AlertMessage.Plain("s", "x")))).Message);
     }
 
     [Theory]
@@ -173,9 +188,9 @@ public sealed class AlertTests
     public async Task Test_server_must_be_on_this_pc()
     {
         var target = new AlertTarget(AlertChannel.WhatsApp, "+447700900123", "1", "", "http://example.com");
-        Assert.Contains("on this PC", (await Assert.ThrowsAsync<VaultException>(() => AlertSender.Send(target, "x"))).Message);
+        Assert.Contains("on this PC", (await Assert.ThrowsAsync<VaultException>(() => AlertSender.Send(target, AlertMessage.Plain("s", "x")))).Message);
         target = target with { TestServer = "http://127.0.0.1:1" };
-        Assert.Contains("could not be reached", (await Assert.ThrowsAsync<VaultException>(() => AlertSender.Send(target, "x"))).Message);
+        Assert.Contains("could not be reached", (await Assert.ThrowsAsync<VaultException>(() => AlertSender.Send(target, AlertMessage.Plain("s", "x")))).Message);
     }
 
     sealed class FakeServer : IDisposable

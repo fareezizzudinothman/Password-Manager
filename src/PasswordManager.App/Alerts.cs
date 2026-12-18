@@ -64,7 +64,7 @@ static class Alerts
     public static void Sync(VaultData data)
     {
         if (Find(data) == null) return;
-        Change(feeds => feeds.GetValueOrDefault(data.AlertId!.Value)?.Update(data.Entries, DateTime.Today));
+        Change(feeds => feeds.GetValueOrDefault(data.AlertId!.Value)?.Update(data.Entries));
     }
 
     public static void TurnOn(VaultData data, AlertTarget target)
@@ -74,8 +74,8 @@ static class Alerts
         Change(feeds =>
         {
             if (!feeds.TryGetValue(data.AlertId!.Value, out var feed)) feeds[data.AlertId.Value] = feed = new AlertFeed { CheckTime = time };
-            feed.Update(data.Entries, DateTime.Today);
-            feed.SetTarget(target, DateTime.Today);
+            feed.Update(data.Entries);
+            feed.SetTarget(target);
         });
     }
 
@@ -108,7 +108,7 @@ static class Alerts
         if (last) DailyTask.Remove();
     }
 
-    /// <summary>The daily check. Returns false if anything could not be sent; it stays due and is tried again tomorrow.</summary>
+    /// <summary>The daily check: one message per service while anything is expired or due within a week. Returns false if anything could not be sent; it stays due and is tried again tomorrow.</summary>
     public static async Task<bool> CheckAll()
     {
         var allSent = true;
@@ -121,13 +121,11 @@ static class Alerts
                 string? error = null;
                 try
                 {
-                    foreach (var batch in feed.DueBatches(channel, today))
+                    if (feed.IsDue(channel, today))
                     {
-                        await SendWithRetry(target, AlertFeed.Message(batch, today));
-                        // Saved after each message, so a later failure does not repeat this one.
-                        var sent = batch.Select(i => (i.EntryId, i.Expires)).ToHashSet();
-                        Change(feeds => feeds.GetValueOrDefault(id)?.Items
-                            .Where(i => sent.Contains((i.EntryId, i.Expires))).ToList().ForEach(i => i.SentBy.Add(channel)));
+                        await SendWithRetry(target, feed.Compose(today));
+                        // Saved straight away, so a failure with another service does not repeat this one today.
+                        Change(feeds => { if (feeds.GetValueOrDefault(id) is { } current) current.SentOn[channel] = today; });
                     }
                 }
                 catch (VaultException e)
@@ -147,13 +145,13 @@ static class Alerts
         return allSent;
     }
 
-    static async Task SendWithRetry(AlertTarget target, string text)
+    static async Task SendWithRetry(AlertTarget target, AlertMessage message)
     {
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                await AlertSender.Send(target, text);
+                await AlertSender.Send(target, message);
                 return;
             }
             // The network is often not ready yet just after the PC wakes up.
@@ -178,7 +176,7 @@ static class DailyTask
         var xml = $@"<?xml version=""1.0"" encoding=""UTF-16""?>
 <Task version=""1.2"" xmlns=""http://schemas.microsoft.com/windows/2004/02/mit/task"">
   <RegistrationInfo>
-    <Description>Sends a message 7 days before a saved password expires. Turn it off in Password Manager: Settings, Alerts.</Description>
+    <Description>Sends a daily message while a saved password is expired or expires within a week. Turn it off in Password Manager: Settings, Alerts.</Description>
   </RegistrationInfo>
   <Triggers>
     <CalendarTrigger>

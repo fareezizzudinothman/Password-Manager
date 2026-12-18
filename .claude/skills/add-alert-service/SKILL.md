@@ -15,6 +15,7 @@ Read "Expiry alerts" in `CLAUDE.md` first.
 
 Rules:
 
-- Send only the entry's name and expiry date. Never put a password or any other field in `alerts.dat` or a message.
+- Send only the entry's name, expiry date and tags. Never put a password or any other field in `alerts.dat` or a message.
+- Render the message with `AlertMessage`, adding a method for the new service if its formatting differs.
 - The sending key must not appear in error messages or in text that screen readers can read.
 - Never send a real message, or use the owner's address or keys, in a test. The owner does the first real test with "Send test".

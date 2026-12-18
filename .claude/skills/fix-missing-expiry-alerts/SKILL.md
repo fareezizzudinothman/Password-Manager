@@ -21,7 +21,7 @@ Get-ScheduledTask -TaskName 'Password Manager expiry alerts' | Get-ScheduledTask
 | `Execute` is not where the exe is now | The exe was moved. Open it and unlock the vault once; that repairs the task |
 | `LastTaskResult` is 1 | The check ran but something failed to send. Read the error in Settings > Alerts |
 | `LastRunTime` is old | The PC was off, or the owner was not signed in to Windows |
-| Everything looks fine | The entry may not be due: alerts go out within 7 days of expiry, once per expiry date, and never for entries already expired when alerts were turned on |
+| Everything looks fine | Nothing may be due: a message goes out once a day while an entry is expired or expires within 7 days. Entries due later than that are only listed. A message stops when the expiry date is moved |
 
 A failed alert stays due and is tried again at the next daily check.
 

@@ -14,7 +14,7 @@ An offline password manager for Windows. Your passwords are kept in one encrypte
 - **Password generator:** 12, 14, 18 or 20 characters, with rules you can change
 - **Expired and expiring passwords:** click Expired or Expiring within 30 days at the top to see exactly which ones
 - **Quick expiry dates:** set 1, 2, 3 or 6 months or 1 year from today with one choice
-- **Expiry alerts:** a message 7 days before a password expires, by Telegram, Gmail or WhatsApp
+- **Expiry alerts** by Telegram, Gmail or WhatsApp: a daily table of expired passwords and those expiring within a week or a month, repeated until you set a new date
 - **CSV import and export**, including files from KeePass and KeePassXC
 - **8 themes**, light and dark
 - **Auto-lock**, and copied passwords are cleared from the clipboard
@@ -56,6 +56,7 @@ After using tags, do not go back to a version before 1.0.3: it would remove the 
 
 ## Versions
 
+- **1.0.4:** clearer expiry alerts: a table grouped into expired, within 1 week and within 1 month, sent daily until a new expiry date is set; tags included; subject starts with SERVER PASSWORD CHANGE; a new app icon
 - **1.0.3:** tags and a tag filter; click the expiry counts to see those passwords; quick expiry dates
 - **1.0.2:** security update. Changing the master password replaces the vault's inner key and gives a new recovery key; weak master passwords are refused
 - **1.0.1:** Help page, MIT License
@@ -71,7 +72,7 @@ After using tags, do not go back to a version before 1.0.3: it would remove the 
 ## Good to know
 
 - The authenticator code is checked by the app after the vault is decrypted. It does not protect a stolen vault file from someone who also has the master password, so choose a strong one.
-- Alerts contain only the entry's name and expiry date, never the password. The service you choose can read them.
+- Alerts contain only the entry's name, expiry date and tags, never the password. The service you choose can read them.
 - WhatsApp alerts use CallMeBot, a free unofficial service.
 - The app has not had an independent security review.
 

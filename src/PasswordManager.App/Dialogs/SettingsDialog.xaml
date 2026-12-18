@@ -116,7 +116,7 @@
     <TabItem x:Name="AlertsTab" Header="Alerts" Padding="14,7">
       <StackPanel x:Name="AlertsPanel">
         <TextBlock Text="Expiry alerts" Style="{StaticResource H2}" />
-        <TextBlock Style="{StaticResource Hint}" Text="Get a message 7 days before a password expires. You can use more than one service; each alert goes to all of them. Windows checks once a day, even while the vault is locked. Only the name and expiry date are sent, never the password." />
+        <TextBlock Style="{StaticResource Hint}" Text="Get a message every day while a password is expired or expires within a week, until you set a new expiry date. It also lists what expires within a month. You can use more than one service; each alert goes to all of them. Windows checks once a day, even while the vault is locked. Only the name, expiry date and tags are sent, never the password." />
         <TextBlock x:Name="AlertsStatus" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,14,0,0" />
         <StackPanel x:Name="CheckTimePanel" Orientation="Horizontal" Margin="0,12,0,4">
           <TextBlock Text="Check every day at" VerticalAlignment="Center" />

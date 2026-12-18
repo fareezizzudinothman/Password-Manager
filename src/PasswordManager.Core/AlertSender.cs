@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.Mail;
+using System.Net.Mime;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -37,11 +39,12 @@ public static class AlertSender
         }
     }
 
-    public static Task Send(AlertTarget target, string text) => Friendly(target.Channel, () => target.Channel switch
+    public static Task Send(AlertTarget target, AlertMessage message) => Friendly(target.Channel, () => target.Channel switch
     {
-        AlertChannel.Telegram => Telegram(target.Secret, "sendMessage", new { chat_id = target.Address, text }, target.TestServer),
-        AlertChannel.Gmail => SendMail(target, text),
-        _ => SendWhatsApp(target, text)
+        AlertChannel.Telegram => Telegram(target.Secret, "sendMessage",
+            new { chat_id = target.Address, text = message.TelegramHtml(), parse_mode = "HTML", disable_web_page_preview = true }, target.TestServer),
+        AlertChannel.Gmail => SendMail(target, message),
+        _ => SendWhatsApp(target, message.WhatsApp())
     });
 
     static async Task SendWhatsApp(AlertTarget target, string text)
@@ -86,7 +89,7 @@ public static class AlertSender
             : "Telegram did not accept the message: " + json.GetProperty("description").GetString());
     }
 
-    static async Task SendMail(AlertTarget target, string text)
+    static async Task SendMail(AlertTarget target, AlertMessage message)
     {
         var test = target.TestServer == null ? null : new Uri(Server(target.TestServer, ""));
         using var smtp = new SmtpClient(test?.Host ?? "smtp.gmail.com", test?.Port ?? 587)
@@ -94,7 +97,15 @@ public static class AlertSender
             EnableSsl = test == null,
             Credentials = new NetworkCredential(target.Address, target.Secret)
         };
-        using var mail = new MailMessage(target.Address, target.Address, "Password expiry reminder", text);
+        // Quoted-printable keeps the text readable in the raw mail while allowing emoji.
+        using var mail = new MailMessage(target.Address, target.Address)
+        {
+            Subject = message.Subject, SubjectEncoding = Encoding.UTF8,
+            Body = message.Text(), BodyEncoding = Encoding.UTF8, BodyTransferEncoding = TransferEncoding.QuotedPrintable
+        };
+        var html = AlternateView.CreateAlternateViewFromString(message.Html(), Encoding.UTF8, "text/html");
+        html.TransferEncoding = TransferEncoding.QuotedPrintable;
+        mail.AlternateViews.Add(html);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         await smtp.SendMailAsync(mail, timeout.Token);
     }

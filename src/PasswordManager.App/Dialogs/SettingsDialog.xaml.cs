@@ -141,7 +141,8 @@ public partial class SettingsDialog : Window
 
     // ---- Alerts ----
 
-    const string TestMessage = "Password Manager: this is a test. Expiry alerts will arrive here.";
+    static readonly AlertMessage TestMessage = AlertMessage.Plain(AlertMessage.SubjectStart + "test message",
+        "🔑 Password Manager: this is a test. Expiry alerts will arrive here, every day while a password is expired or expires within a week.");
 
     void OnChannelChanged(object sender, SelectionChangedEventArgs e)
     {
