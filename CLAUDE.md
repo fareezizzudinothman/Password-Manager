@@ -8,7 +8,7 @@ A KeePass-style offline password manager for Windows, delivered as a single `Pas
 
 1. Log in with a master password, plus an optional Microsoft Authenticator (TOTP) code.
 2. Dashboard with custom folders on the left (defaults: Server, Website, Network, Homelab) and that folder's passwords on the right.
-3. Per entry, name and password are mandatory; URL, hostname, expiry date and remarks are optional. (An optional username was added to the original list.)
+3. Per entry, name and password are mandatory; URL, hostname, expiry date and remarks are optional. (An optional username and optional tags were added to the original list.)
 4. Password length 12, 14, 18 or 20 (default 20), with capital, small, number and symbol all required by default and adjustable in Settings.
 5. Passwords are generated or typed by the user.
 6. CSV export and import.
@@ -104,6 +104,8 @@ A `.pmvault` file is JSON with a plain header and an encrypted payload. A random
 ### Behaviour worth knowing
 
 - Typed passwords must meet the character rules and be at least 12 characters long. A setting turns this off. Unchanged and imported passwords are exempt.
+- The three counts at the top of the dashboard are buttons (`ExpiryFilter`) that filter the list, together with the folder, tag and search.
+- Tags (`Entry.Tags`, helpers in `Tags`) are free text, compared ignoring case. The dashboard filter lists only the tags used in the open folder. In CSV they are one "Tags" column, comma-separated.
 - CSV files hold plain-text passwords, so export asks for the master password. Import also accepts KeePass and KeePassXC column names, and skips exact duplicates.
 - `PASSWORDMANAGER_CONFIG_DIR` replaces `%APPDATA%\PasswordManager` for tests.
 

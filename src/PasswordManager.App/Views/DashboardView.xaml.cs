@@ -18,6 +18,9 @@ sealed record FolderItem(Guid? Id, string Name, int Count)
     public string Icon => Id == null ? "" : "";
 }
 
+/// <summary>A choice in the tag filter. A null Tag means "All tags".</summary>
+sealed record TagItem(string? Tag, string Label);
+
 sealed class EntryRow : INotifyPropertyChanged
 {
     readonly Entry _entry;
@@ -31,6 +34,7 @@ sealed class EntryRow : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    public Entry Entry => _entry;
     public Guid Id => _entry.Id;
     public string Name => _entry.Name;
     public string Password => _entry.Password;
@@ -40,7 +44,11 @@ sealed class EntryRow : INotifyPropertyChanged
     public DateTime? Expires => _entry.Expires;
     public string? Tip => _entry.Remarks;
     public string? FolderLabel { get; }
-    public Visibility FolderLabelVisibility => FolderLabel == null ? Visibility.Collapsed : Visibility.Visible;
+    public IReadOnlyList<string> Tags => _entry.Tags;
+    /// <summary>The folder (in All passwords) and the tags, under the name.</summary>
+    public string SubLine => string.Join("  ·  ", new[] { FolderLabel, Tags.Count > 0 ? "# " + string.Join("  # ", Tags) : null }.Where(s => s != null));
+    public Visibility SubLineVisibility => SubLine.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    public bool HasTag(string tag) => Tags.Contains(tag, StringComparer.CurrentCultureIgnoreCase);
     public string ShownPassword => _revealed ? Password : "••••••••••••";
 
     public bool IsExpired => Expires < DateTime.Today;
@@ -55,8 +63,11 @@ sealed class EntryRow : INotifyPropertyChanged
     }
 
     public bool Matches(string text) =>
-        new[] { Name, Username, Url, Hostname, _entry.Remarks }.Any(v => v?.Contains(text, StringComparison.CurrentCultureIgnoreCase) == true);
+        new[] { Name, Username, Url, Hostname, _entry.Remarks }.Concat(Tags).Any(v => v?.Contains(text, StringComparison.CurrentCultureIgnoreCase) == true);
 }
+
+/// <summary>Which of the three counts at the top is filtering the list.</summary>
+enum ExpiryFilter { All, Soon, Expired }
 
 public partial class DashboardView : UserControl
 {
@@ -64,6 +75,7 @@ public partial class DashboardView : UserControl
     readonly MainWindow _main;
     readonly VaultSession _session;
     Guid? _folderId;
+    ExpiryFilter _expiry = ExpiryFilter.All;
     bool _refreshing;
 
     public DashboardView(MainWindow main, VaultSession session)
@@ -119,13 +131,59 @@ public partial class DashboardView : UserControl
         SoonText.Text = rows.Count(r => r.IsExpiringSoon).ToString();
         ExpiredText.Text = rows.Count(r => r.IsExpired).ToString();
 
+        var tag = ShowTagFilter(rows);
         var search = SearchBox.Text.Trim();
-        var shown = search.Length == 0 ? rows : rows.Where(r => r.Matches(search)).ToList();
+        var shown = rows.Where(r => (tag == null || r.HasTag(tag)) && (search.Length == 0 || r.Matches(search))
+            && _expiry switch { ExpiryFilter.Soon => r.IsExpiringSoon, ExpiryFilter.Expired => r.IsExpired, _ => true }).ToList();
+        AllCard.Tag = _expiry == ExpiryFilter.All ? "on" : null;
+        SoonCard.Tag = _expiry == ExpiryFilter.Soon ? "on" : null;
+        ExpiredCard.Tag = _expiry == ExpiryFilter.Expired ? "on" : null;
         EntryGrid.ItemsSource = shown;
         EmptyText.Text = shown.Count > 0 ? ""
             : data.Folders.Count == 0 ? "Add a folder to start saving passwords."
             : rows.Count == 0 ? "No passwords here yet. Choose “Add password” to save one."
+            : search.Length > 0 ? "Nothing matches your search."
+            : _expiry == ExpiryFilter.Expired ? "No expired passwords here."
+            : _expiry == ExpiryFilter.Soon ? "No passwords here expire within 30 days."
+            : tag != null ? "No passwords here have that tag."
             : "Nothing matches your search.";
+    }
+
+    /// <summary>Lists the tags used in this folder, keeping the chosen one if it is still there. Returns the chosen tag.</summary>
+    string? ShowTagFilter(List<EntryRow> rows)
+    {
+        var chosen = (TagFilter.SelectedItem as TagItem)?.Tag;
+        var inUse = Tags.InUse(rows.Select(r => r.Entry));
+        var items = new List<TagItem> { new(null, "All tags") };
+        items.AddRange(inUse.Select(t => new TagItem(t.Tag, $"# {t.Tag}  ({t.Count})")));
+        // Replacing the list on every keystroke would close the drop-down, so only when it changed.
+        if (TagFilter.ItemsSource is not List<TagItem> old || !old.SequenceEqual(items))
+        {
+            _refreshing = true;
+            TagFilter.ItemsSource = items;
+            TagFilter.SelectedItem = items.FirstOrDefault(i => i.Tag != null && chosen != null && i.Tag.Equals(chosen, StringComparison.CurrentCultureIgnoreCase)) ?? items[0];
+            _refreshing = false;
+        }
+        TagFilter.Visibility = inUse.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        return (TagFilter.SelectedItem as TagItem)?.Tag;
+    }
+
+    // Clicking the active count again goes back to all passwords.
+    void ShowExpiry(ExpiryFilter filter)
+    {
+        _expiry = _expiry == filter ? ExpiryFilter.All : filter;
+        ShowEntries();
+    }
+
+    void OnAllCard(object sender, RoutedEventArgs e) => ShowExpiry(ExpiryFilter.All);
+
+    void OnSoonCard(object sender, RoutedEventArgs e) => ShowExpiry(ExpiryFilter.Soon);
+
+    void OnExpiredCard(object sender, RoutedEventArgs e) => ShowExpiry(ExpiryFilter.Expired);
+
+    void OnTagSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_refreshing) ShowEntries();
     }
 
     // Hyperlink is a FrameworkContentElement; buttons are FrameworkElements.

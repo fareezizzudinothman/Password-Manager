@@ -266,7 +266,7 @@ public class CsvTests
         data.Entries.Add(new Entry
         {
             FolderId = data.Folders[2].Id, Name = "Switch, \"core\"", Password = " =a,\"b;é ", Username = "admin",
-            Url = "https://x.test", Hostname = "sw1", Expires = new DateTime(2027, 3, 4), Remarks = "line1\r\nline2"
+            Url = "https://x.test", Hostname = "sw1", Expires = new DateTime(2027, 3, 4), Remarks = "line1\r\nline2", Tags = new() { "core", "office" }
         });
         data.Entries.Add(new Entry { FolderId = data.Folders[0].Id, Name = "minimal", Password = "p" });
         var target = new VaultData();
@@ -275,6 +275,17 @@ public class CsvTests
         Assert.Equal((2, 0), import.ApplyTo(target));
         Assert.Equal(CsvTransfer.Export(data), CsvTransfer.Export(target));
         Assert.Equal((0, 2), CsvTransfer.Import(CsvTransfer.Export(data)).ApplyTo(target));
+    }
+
+    [Fact]
+    public void Tags_are_tidied_and_survive_saving_and_old_csv_files()
+    {
+        Assert.Equal(new[] { "web", "Prod" }, Tags.Parse(" web, ,Prod; WEB "));
+        Assert.Equal(Tags.MaxLength, Tags.Parse(new string('x', 99)).Single().Length);
+        // Files from before tags existed still import, with no tags.
+        Assert.Empty(CsvTransfer.Import("Name,Password\na,p\n").Rows[0].Entry.Tags);
+        var entries = new[] { new Entry { Tags = new() { "web" } }, new Entry { Tags = new() { "WEB", "lab" } } };
+        Assert.Equal(new[] { ("web", 2), ("lab", 1) }, Tags.InUse(entries));
     }
 
     [Fact]
@@ -288,5 +299,27 @@ public class CsvTests
         Assert.Equal(new[] { "Line 3: no name", "Line 4: no password", "Line 5: expiry date not understood" }, r.Skipped);
         Assert.Throws<VaultException>(() => CsvTransfer.Import("foo,bar\n1,2"));
         Assert.Throws<VaultException>(() => CsvTransfer.Import("Name,Password\n\"open,1"));
+    }
+}
+
+public class TagVaultTests : IDisposable
+{
+    readonly string _dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "pmtest-" + Guid.NewGuid())).FullName;
+    string VaultPath => Path.Combine(_dir, "v.pmvault");
+    public void Dispose() => Directory.Delete(_dir, true);
+
+    [Fact]
+    public void Tags_are_saved_and_a_vault_without_them_opens()
+    {
+        const string master = "correct horse battery";
+        using (var s = VaultSession.Create(VaultPath, master).Session)
+            s.Commit(d => d.Entries.Add(new Entry { Name = "a", Password = "p", FolderId = d.Folders[0].Id, Tags = new() { "web", "prod" } }));
+        using (var s = VaultSession.Open(VaultPath, master))
+        {
+            Assert.Equal(new[] { "web", "prod" }, s.Data.Entries.Single().Tags);
+            s.Commit(d => d.Entries.Add(new Entry { Name = "b", Password = "p", FolderId = d.Folders[0].Id }));
+        }
+        using var o = VaultSession.Open(VaultPath, master);
+        Assert.Empty(o.Data.Entries.Single(e => e.Name == "b").Tags);
     }
 }

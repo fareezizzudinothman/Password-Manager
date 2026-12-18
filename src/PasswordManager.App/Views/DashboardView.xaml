@@ -2,12 +2,33 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Focusable="False">
   <UserControl.Resources>
-    <Style x:Key="Card" TargetType="Border">
-      <Setter Property="Background" Value="{DynamicResource Surface}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="8" />
-      <Setter Property="Padding" Value="18,12" />
+    <!-- The three counts at the top. Clicking one shows only those passwords; Tag is "on" while it is the active filter. -->
+    <Style x:Key="CardButton" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Box" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="18,12">
+              <ContentPresenter HorizontalAlignment="Stretch" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Box" Property="Background" Value="{DynamicResource SurfaceHover}" />
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}" />
+              </Trigger>
+              <Trigger Property="Tag" Value="on">
+                <Setter TargetName="Box" Property="Background" Value="{DynamicResource Selected}" />
+                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                <Setter TargetName="Box" Property="BorderThickness" Value="2" />
+                <Setter TargetName="Box" Property="Padding" Value="17,11" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
     <Style x:Key="Cell" TargetType="TextBlock">
       <Setter Property="VerticalAlignment" Value="Center" />
@@ -92,27 +113,33 @@
       </DockPanel>
 
       <UniformGrid Grid.Row="1" Rows="1" Margin="0,18,0,0">
-        <Border Style="{StaticResource Card}" Margin="0,0,12,0">
+        <Button x:Name="AllCard" Style="{StaticResource CardButton}" Margin="0,0,12,0" Click="OnAllCard" ToolTip="Show all passwords" AutomationProperties.Name="Show all passwords">
           <StackPanel>
             <TextBlock Text="Passwords" Style="{StaticResource Hint}" />
-            <TextBlock x:Name="TotalText" FontSize="24" FontWeight="SemiBold" />
+            <TextBlock x:Name="TotalText" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Text}" />
           </StackPanel>
-        </Border>
-        <Border Style="{StaticResource Card}" Margin="0,0,12,0">
+        </Button>
+        <Button x:Name="SoonCard" Style="{StaticResource CardButton}" Margin="0,0,12,0" Click="OnSoonCard" ToolTip="Show only passwords expiring within 30 days. Click again to show all." AutomationProperties.Name="Show passwords expiring within 30 days">
           <StackPanel>
             <TextBlock Text="Expiring within 30 days" Style="{StaticResource Hint}" />
             <TextBlock x:Name="SoonText" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Warning}" />
           </StackPanel>
-        </Border>
-        <Border Style="{StaticResource Card}">
+        </Button>
+        <Button x:Name="ExpiredCard" Style="{StaticResource CardButton}" Click="OnExpiredCard" ToolTip="Show only expired passwords. Click again to show all." AutomationProperties.Name="Show expired passwords">
           <StackPanel>
             <TextBlock Text="Expired" Style="{StaticResource Hint}" />
             <TextBlock x:Name="ExpiredText" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Danger}" />
           </StackPanel>
-        </Border>
+        </Button>
       </UniformGrid>
 
       <Grid Grid.Row="2" Margin="0,16,0,12">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <ComboBox x:Name="TagFilter" Grid.Column="1" Width="200" Margin="12,0,0,0" DisplayMemberPath="Label" SelectionChanged="OnTagSelected"
+                  ToolTip="Show only passwords with this tag" AutomationProperties.Name="Filter by tag" />
         <TextBox x:Name="SearchBox" Padding="32,8,8,8" TextChanged="OnSearch" AutomationProperties.Name="Search" />
         <TextBlock Text="&#xE721;" FontFamily="{StaticResource Icons}" Foreground="{DynamicResource Muted}" Margin="11,0" VerticalAlignment="Center" IsHitTestVisible="False" />
         <TextBlock Text="Search this folder" Foreground="{DynamicResource Muted}" Margin="36,0" VerticalAlignment="Center" IsHitTestVisible="False">
@@ -180,7 +207,7 @@
                   <DataTemplate>
                     <StackPanel VerticalAlignment="Center" ToolTip="{Binding Tip}">
                       <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Text="{Binding FolderLabel}" FontSize="11" Foreground="{DynamicResource Muted}" Visibility="{Binding FolderLabelVisibility}" />
+                      <TextBlock Text="{Binding SubLine}" FontSize="11" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" Visibility="{Binding SubLineVisibility}" />
                     </StackPanel>
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>

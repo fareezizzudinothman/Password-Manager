@@ -36,7 +36,27 @@ public sealed class Entry
     public string? Hostname { get; set; }
     public DateTime? Expires { get; set; }
     public string? Remarks { get; set; }
+    /// <summary>Labels the user chose, for filtering. Added in 1.0.3; older vaults load with none.</summary>
+    public List<string> Tags { get; set; } = new();
     public DateTime ModifiedUtc { get; set; } = DateTime.UtcNow;
+}
+
+public static class Tags
+{
+    public const int MaxLength = 40;
+
+    /// <summary>Splits "web, prod; Home" into tags: trimmed, without empty ones or repeats that differ only in case.</summary>
+    public static List<string> Parse(string? text) =>
+        (text ?? "").Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(t => t.Length > MaxLength ? t[..MaxLength].Trim() : t)
+            .Where(t => t.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
+
+    public static string Join(IEnumerable<string> tags) => string.Join(", ", tags);
+
+    /// <summary>Every tag in use, most used first, spelled as first seen.</summary>
+    public static List<(string Tag, int Count)> InUse(IEnumerable<Entry> entries) =>
+        entries.SelectMany(e => e.Tags).GroupBy(t => t, StringComparer.CurrentCultureIgnoreCase)
+            .Select(g => (g.First(), g.Count())).OrderByDescending(x => x.Item2).ThenBy(x => x.Item1, StringComparer.CurrentCultureIgnoreCase).ToList();
 }
 
 public sealed class VaultSettings

@@ -21,6 +21,13 @@
     <TextBlock Style="{StaticResource Para}" Text="• Internet is needed only for expiry alerts. Everything else works offline." />
     <Button x:Name="DownloadButton" Content="Open the .NET download page" HorizontalAlignment="Left" Margin="0,4,0,0" Click="OnDownload" />
 
+    <TextBlock Text="Finding expired passwords" Style="{StaticResource Section}" />
+    <TextBlock Style="{StaticResource Para}" Text="• Click Expired or Expiring within 30 days at the top of the list to show only those passwords. Click it again, or click Passwords, to show all." />
+    <TextBlock Style="{StaticResource Para}" Text="• In the password form, the drop-down beside the expiry date (1 month to 1 year) sets the date counted from today. Use one each time you change a password." />
+
+    <TextBlock Text="Tags" Style="{StaticResource Section}" />
+    <TextBlock Style="{StaticResource Para}" Text="• Give a password one or more tags, separated with commas, such as work, router or shared. Choose a tag in the box beside the search to show only those passwords. Search finds tags too." />
+
     <TextBlock Text="Keep these safe" Style="{StaticResource Section}" />
     <TextBlock Style="{StaticResource Para}" Text="• Master password: nobody can look it up or reset it for you. Five random words work well. Do not use it anywhere else." />
     <TextBlock Style="{StaticResource Para}" Text="• Recovery key: shown only once. It is the only way in if you forget the master password or lose your phone. Keep it on paper, away from the vault file. Changing the master password gives you a new one, and the old one stops working." />

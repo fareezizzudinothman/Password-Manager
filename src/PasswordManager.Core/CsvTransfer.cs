@@ -17,7 +17,7 @@ public sealed class CsvImport
             var folder = data.Folders.FirstOrDefault(f => f.Name.Equals(folderName, StringComparison.OrdinalIgnoreCase));
             if (folder == null) data.Folders.Add(folder = new Folder { Name = folderName });
             if (data.Entries.Any(x => x.FolderId == folder.Id && x.Name == e.Name && x.Password == e.Password && x.Username == e.Username
-                && x.Url == e.Url && x.Hostname == e.Hostname && x.Expires == e.Expires && x.Remarks == e.Remarks))
+                && x.Url == e.Url && x.Hostname == e.Hostname && x.Expires == e.Expires && x.Remarks == e.Remarks && x.Tags.SequenceEqual(e.Tags)))
             {
                 duplicates++;
                 continue;
@@ -33,7 +33,7 @@ public sealed class CsvImport
 public static class CsvTransfer
 {
     const string DefaultFolder = "Imported";
-    static readonly string[] Columns = { "Folder", "Name", "Username", "Password", "URL", "Hostname", "Expiry Date", "Remarks" };
+    static readonly string[] Columns = { "Folder", "Name", "Username", "Password", "URL", "Hostname", "Expiry Date", "Remarks", "Tags" };
 
     // Includes the headers KeePass and KeePassXC export.
     static readonly Dictionary<string, string[]> Aliases = new()
@@ -45,7 +45,8 @@ public static class CsvTransfer
         ["URL"] = new[] { "url", "web site", "website" },
         ["Hostname"] = new[] { "hostname", "host", "host name" },
         ["Expiry Date"] = new[] { "expiry date", "expired date", "expires", "expiry" },
-        ["Remarks"] = new[] { "remarks", "notes", "comments" }
+        ["Remarks"] = new[] { "remarks", "notes", "comments" },
+        ["Tags"] = new[] { "tags", "labels" }
     };
 
     /// <summary>The result contains passwords in plain text.</summary>
@@ -58,7 +59,7 @@ public static class CsvTransfer
             Line(new[]
             {
                 data.Folders.FirstOrDefault(f => f.Id == e.FolderId)?.Name, e.Name, e.Username, e.Password,
-                e.Url, e.Hostname, e.Expires?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), e.Remarks
+                e.Url, e.Hostname, e.Expires?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), e.Remarks, Tags.Join(e.Tags)
             });
         return sb.ToString();
     }
@@ -111,7 +112,7 @@ public static class CsvTransfer
             result.Rows.Add((Optional("Folder") ?? DefaultFolder, new Entry
             {
                 Name = name, Password = Raw("Password"), Username = Optional("Username"), Url = Optional("URL"),
-                Hostname = Optional("Hostname"), Expires = expires, Remarks = Optional("Remarks")
+                Hostname = Optional("Hostname"), Expires = expires, Remarks = Optional("Remarks"), Tags = Tags.Parse(Raw("Tags"))
             }));
         }
         return result;

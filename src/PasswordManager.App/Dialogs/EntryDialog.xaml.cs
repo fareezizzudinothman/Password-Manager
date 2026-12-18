@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using PasswordManager.Core;
 
@@ -10,6 +11,7 @@ public partial class EntryDialog : Window
     readonly VaultSession _session;
     readonly Entry? _existing;
     readonly PasswordPolicy _policy;
+    readonly List<string> _tagsInUse;
 
     public EntryDialog(VaultSession session, Entry? existing, Guid? folderId)
     {
@@ -35,6 +37,8 @@ public partial class EntryDialog : Window
             ShowRules();
         };
         NameBox.TextChanged += (_, _) => ErrorText.Text = "";
+        _tagsInUse = Tags.InUse(session.Data.Entries).Select(t => t.Tag).ToList();
+        TagsBox.TextChanged += (_, _) => ShowTagSuggestions();
 
         if (existing == null) AutoMode.IsChecked = true;
         else
@@ -47,8 +51,49 @@ public partial class EntryDialog : Window
             HostnameBox.Text = existing.Hostname ?? "";
             ExpiresBox.SelectedDate = existing.Expires;
             RemarksBox.Text = existing.Remarks ?? "";
+            TagsBox.Text = Tags.Join(existing.Tags);
         }
+        ShowTagSuggestions();
+        AddExpiryChoices();
         Loaded += (_, _) => NameBox.Focus();
+    }
+
+    /// <summary>Quick choices that set the expiry date counted from today, the day the password is changed.</summary>
+    static readonly (string Label, int Months)[] ExpiryChoices =
+        { ("Expires in...", -1), ("1 month", 1), ("2 months", 2), ("3 months", 3), ("6 months", 6), ("1 year", 12), ("No expiry", 0) };
+
+    void AddExpiryChoices()
+    {
+        ExpiryChoice.ItemsSource = ExpiryChoices.Select(c => c.Label).ToList();
+        ExpiryChoice.SelectedIndex = 0;
+    }
+
+    // The drop-down only fills in the date, so it goes back to its title, ready to be used again.
+    void OnExpiryChoice(object sender, SelectionChangedEventArgs e)
+    {
+        if (ExpiryChoice.SelectedIndex <= 0) return;
+        var months = ExpiryChoices[ExpiryChoice.SelectedIndex].Months;
+        ExpiresBox.SelectedDate = months == 0 ? null : DateTime.Today.AddMonths(months);
+        Dispatcher.BeginInvoke(() => ExpiryChoice.SelectedIndex = 0);
+    }
+
+    /// <summary>Offers tags used on other entries, so the same spelling is reused.</summary>
+    void ShowTagSuggestions()
+    {
+        var chosen = Tags.Parse(TagsBox.Text);
+        TagSuggestions.Children.Clear();
+        foreach (var tag in _tagsInUse.Where(t => !chosen.Contains(t, StringComparer.CurrentCultureIgnoreCase)).Take(12))
+        {
+            var button = new Button { Content = "+ " + tag, Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 6, 6), ToolTip = "Add this tag" };
+            AutomationProperties.SetName(button, "Add tag " + tag);
+            button.Click += (_, _) =>
+            {
+                TagsBox.Text = Tags.Join(Tags.Parse(TagsBox.Text).Append(tag));
+                TagsBox.CaretIndex = TagsBox.Text.Length;
+            };
+            TagSuggestions.Children.Add(button);
+        }
+        TagSuggestions.Visibility = TagSuggestions.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     bool IsAuto => AutoMode.IsChecked == true;
@@ -105,7 +150,8 @@ public partial class EntryDialog : Window
             Url = Optional(UrlBox.Text),
             Hostname = Optional(HostnameBox.Text),
             Expires = ExpiresBox.SelectedDate?.Date,
-            Remarks = Optional(RemarksBox.Text)
+            Remarks = Optional(RemarksBox.Text),
+            Tags = Tags.Parse(TagsBox.Text)
         };
         if (Ui.Commit(_session, d =>
             {

@@ -9,8 +9,10 @@ An offline password manager for Windows. Your passwords are kept in one encrypte
 - **Encrypted vault:** AES-256-GCM, with the key protected by Argon2id
 - **Master password**, plus an optional code from Microsoft Authenticator
 - **One-time recovery key** in case you forget the master password
+- **Tags** on each password, and a filter to show only one tag
 - **Folders** for your passwords: Server, Website, Network and Homelab to start with, and you can add your own
 - **Password generator:** 12, 14, 18 or 20 characters, with rules you can change
+- **Expired and expiring passwords** shown with one click
 - **Expiry alerts:** a message 7 days before a password expires, by Telegram, Gmail or WhatsApp
 - **CSV import and export**, including files from KeePass and KeePassXC
 - **8 themes**, light and dark

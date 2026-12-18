@@ -57,9 +57,16 @@
       </StackPanel>
       <StackPanel Grid.Row="1" Grid.Column="2">
         <TextBlock Text="Expiry date (optional)" Style="{StaticResource Label}" />
-        <DatePicker x:Name="ExpiresBox" Padding="6" AutomationProperties.Name="Expiry date" />
+        <DockPanel>
+          <ComboBox x:Name="ExpiryChoice" DockPanel.Dock="Right" Width="118" Margin="8,0,0,0" SelectionChanged="OnExpiryChoice"
+                    ToolTip="Sets the expiry date counted from today" AutomationProperties.Name="Expires in" />
+          <DatePicker x:Name="ExpiresBox" Padding="6" AutomationProperties.Name="Expiry date" />
+        </DockPanel>
       </StackPanel>
     </Grid>
+    <TextBlock Text="Tags (optional, separate with commas)" Style="{StaticResource Label}" />
+    <TextBox x:Name="TagsBox" AutomationProperties.Name="Tags" />
+    <WrapPanel x:Name="TagSuggestions" Margin="0,6,0,0" />
     <TextBlock Text="Remarks (optional)" Style="{StaticResource Label}" />
     <TextBox x:Name="RemarksBox" Height="70" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"
              AutomationProperties.Name="Remarks" />
