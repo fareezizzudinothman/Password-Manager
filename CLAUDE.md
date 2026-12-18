@@ -58,14 +58,14 @@ dotnet test tests/PasswordManager.Tests --filter "FullyQualifiedName~Recovery_ke
 
 The projects target `net6.0` so that they build with the .NET 6 SDK or later. `RollForward=LatestMajor` makes the app run on the newest installed runtime. The exe is framework-dependent, so another PC needs a .NET Desktop Runtime (6 or later).
 
-Not tested as of December 2026: scanning the 2FA code with a real phone, and alert delivery through the real Telegram, Gmail and CallMeBot services (tests use local stand-ins; only their refusal of made-up logins was checked). The screens added in 1.0.2 and 1.0.3 (new recovery key after a password change, tag box and filter, clickable counts, expiry drop-down) were built and covered by core tests, but not viewed or clicked in the running app. The 1.0.4 alert table was checked only in tests, not as it looks in real Telegram, Gmail or WhatsApp. Its new icon was checked in the window title and File Explorer.
+Not tested as of December 2026: scanning the 2FA code with a real phone. In December 2026 the owner confirmed that the 1.0.4 alerts arrive and work through the real services; automated tests still use local stand-ins. The screens added in 1.0.2 and 1.0.3 (new recovery key after a password change, tag box and filter, clickable counts, expiry drop-down) were built and covered by core tests, but not viewed or clicked in the running app. The 1.0.4 icon was checked in the window title and File Explorer.
 
 ## Releases
 
 - GitHub: https://github.com/fareezizzudinothman/Password-Manager (public). Commit with the owner's GitHub noreply address.
 - The version is `<Version>` in `src/PasswordManager.App/PasswordManager.App.csproj`. Raise it for every exe the owner will publish.
 - The owner publishes each release on GitHub by hand, uploading only `dist\PasswordManager.exe`. Afterwards, check through the public API that it is the latest release, not a draft, has that one file, and that its SHA-256 equals `dist\PasswordManager.exe`.
-- Tags are `v1.0.0`, `v1.0.1`, `1.0.2` (no "v", by mistake; leave it) and `v1.0.3`. Use the "v" form from now on.
+- Tags are `v1.0.0`, `v1.0.1`, `1.0.2` (no "v", by mistake; leave it), `v1.0.3` and `v1.0.4`. Use the "v" form from now on.
 - The README's "Versions" list and screenshots describe each release; update them with it. The screenshots date from 1.0.1. Make new ones only from a throwaway vault with made-up entries, drawn from the app's own windows, never captured from the screen.
 - A vault saved by a newer version can lose data in an older one (1.0.2 drops tags), so tell users not to go back.
 
