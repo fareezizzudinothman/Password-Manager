@@ -9,10 +9,11 @@ An offline password manager for Windows. Your passwords are kept in one encrypte
 - **Encrypted vault:** AES-256-GCM, with the key protected by Argon2id
 - **Master password**, plus an optional code from Microsoft Authenticator
 - **One-time recovery key** in case you forget the master password
-- **Tags** on each password, and a filter to show only one tag
+- **Tags** on each password, a filter to show only one tag, and search that finds tags
 - **Folders** for your passwords: Server, Website, Network and Homelab to start with, and you can add your own
 - **Password generator:** 12, 14, 18 or 20 characters, with rules you can change
-- **Expired and expiring passwords** shown with one click
+- **Expired and expiring passwords:** click Expired or Expiring within 30 days at the top to see exactly which ones
+- **Quick expiry dates:** set 1, 2, 3 or 6 months or 1 year from today with one choice
 - **Expiry alerts:** a message 7 days before a password expires, by Telegram, Gmail or WhatsApp
 - **CSV import and export**, including files from KeePass and KeePassXC
 - **8 themes**, light and dark
@@ -20,7 +21,7 @@ An offline password manager for Windows. Your passwords are kept in one encrypte
 
 ## Screenshots
 
-All entries shown are made up.
+All entries shown are made up. The pictures are from version 1.0.1, before tags and the expiry drop-down were added.
 
 | Password form | Themes |
 |---|---|
@@ -45,6 +46,21 @@ Internet is needed only for expiry alerts.
 
 Windows may warn about an unknown publisher because the app is not signed.
 
+## Update to a new version
+
+1. Close the app and copy your `.pmvault` file somewhere safe.
+2. Download the new `PasswordManager.exe` and put it in place of the old one.
+3. Open it and unlock your vault as usual. Your passwords stay in the vault file, not in the exe.
+
+After using tags, do not go back to a version before 1.0.3: it would remove the tags when it saves.
+
+## Versions
+
+- **1.0.3:** tags and a tag filter; click the expiry counts to see those passwords; quick expiry dates
+- **1.0.2:** security update. Changing the master password replaces the vault's inner key and gives a new recovery key; weak master passwords are refused
+- **1.0.1:** Help page, MIT License
+- **1.0.0:** first release
+
 ## Keep these safe
 
 - **Master password:** nobody can reset it for you. Five random words work well. Common or simple passwords are refused.
@@ -66,6 +82,8 @@ You need the .NET SDK, version 6 or later. Run this from the main folder:
 ```powershell
 dotnet publish src/PasswordManager.App -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o dist
 ```
+
+The tests run with `dotnet test tests/PasswordManager.Tests`. They use temporary vaults only.
 
 ---
 

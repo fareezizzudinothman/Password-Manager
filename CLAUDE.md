@@ -15,6 +15,8 @@ A KeePass-style offline password manager for Windows, delivered as a single `Pas
 7. Strong encryption at rest.
 8. A message 7 days before a password expires, with the entry's name and expiry date, checked daily.
 
+Added later at the owner's request: tags with a dashboard filter, clickable expiry counts, and a drop-down that sets the expiry date 1, 2, 3 or 6 months or 1 year from today.
+
 Decisions the owner made:
 
 - The master password is always required; 2FA is an optional second step, never an alternative.
@@ -56,7 +58,16 @@ dotnet test tests/PasswordManager.Tests --filter "FullyQualifiedName~Recovery_ke
 
 The projects target `net6.0` so that they build with the .NET 6 SDK or later. `RollForward=LatestMajor` makes the app run on the newest installed runtime. The exe is framework-dependent, so another PC needs a .NET Desktop Runtime (6 or later).
 
-Not tested as of December 2026: scanning the 2FA code with a real phone, and alert delivery through the real Telegram, Gmail and CallMeBot services (tests use local stand-ins; only their refusal of made-up logins was checked).
+Not tested as of December 2026: scanning the 2FA code with a real phone, and alert delivery through the real Telegram, Gmail and CallMeBot services (tests use local stand-ins; only their refusal of made-up logins was checked). The screens added in 1.0.2 and 1.0.3 (new recovery key after a password change, tag box and filter, clickable counts, expiry drop-down) were built and covered by core tests, but not viewed or clicked in the running app.
+
+## Releases
+
+- GitHub: https://github.com/fareezizzudinothman/Password-Manager (public). Commit with the owner's GitHub noreply address.
+- The version is `<Version>` in `src/PasswordManager.App/PasswordManager.App.csproj`. Raise it for every exe the owner will publish.
+- The owner publishes each release on GitHub by hand, uploading only `dist\PasswordManager.exe`. Afterwards, check through the public API that it is the latest release, not a draft, has that one file, and that its SHA-256 equals `dist\PasswordManager.exe`.
+- Tags are `v1.0.0`, `v1.0.1`, `1.0.2` (no "v", by mistake; leave it) and `v1.0.3`. Use the "v" form from now on.
+- The README's "Versions" list and screenshots describe each release; update them with it. The screenshots date from 1.0.1. Make new ones only from a throwaway vault with made-up entries, drawn from the app's own windows, never captured from the screen.
+- A vault saved by a newer version can lose data in an older one (1.0.2 drops tags), so tell users not to go back.
 
 ## Skills
 
@@ -104,7 +115,8 @@ A `.pmvault` file is JSON with a plain header and an encrypted payload. A random
 ### Behaviour worth knowing
 
 - Typed passwords must meet the character rules and be at least 12 characters long. A setting turns this off. Unchanged and imported passwords are exempt.
-- The three counts at the top of the dashboard are buttons (`ExpiryFilter`) that filter the list, together with the folder, tag and search.
+- The three counts at the top of the dashboard are buttons (`ExpiryFilter`) that filter the list, together with the folder, tag and search. The counts always cover the whole folder.
+- The expiry drop-down in `EntryDialog` only fills in the date from today; nothing renews an expiry date by itself when a password changes.
 - Tags (`Entry.Tags`, helpers in `Tags`) are free text, compared ignoring case. The dashboard filter lists only the tags used in the open folder. In CSV they are one "Tags" column, comma-separated.
 - CSV files hold plain-text passwords, so export asks for the master password. Import also accepts KeePass and KeePassXC column names, and skips exact duplicates.
 - `PASSWORDMANAGER_CONFIG_DIR` replaces `%APPDATA%\PasswordManager` for tests.
